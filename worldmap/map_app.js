@@ -25,8 +25,7 @@ const layerTitles = {
     worldTopo:    'Global World Topo',
     usgsImagery:  'Imagery + Topo Hybrid',
     shadedRelief: 'Shaded Relief',
-    darkCarto:    'CartoDB Dark Matter',
-    customDem:    'Custom DEM (Hillshade + Color)'
+    darkCarto:    'Dark Carto',
 };
 
 const overlayLayerGroups = {
@@ -42,7 +41,8 @@ const mapStyle = {
     version: 8,
     projection: {
         // Smoothly morphs from 3D Globe at zoom <= 4 to Flat 2D Mercator at zoom >= 5
-        type: ['interpolate', ['linear'], ['zoom'], 4, 'globe', 5, 'mercator']
+        // type: ['interpolate', ['linear'], ['zoom'], 4, 'globe', 5, 'mercator']
+        type:    ['step',                    ['zoom'],    'globe', 4.5, 'mercator']
     },
     sky: {
         // Full atmospheric halo on the 3D globe, fading out smoothly as it flattens at Zoom 5
@@ -181,6 +181,17 @@ const map = new maplibregl.Map({
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-left');
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'imperial' }), 'bottom-left');
+
+
+let isCameraTransitioning = false;
+
+function safeFlyTo(opts) {
+    if (isCameraTransitioning) map.stop();
+    isCameraTransitioning = true;
+    map.once('moveend', () => { isCameraTransitioning = false; });
+    map.flyTo({ essential: true, ...opts });
+}
+
 
 /*************************************************************************
  * 4. BASEMAP & OVERLAY CONTROLS
@@ -426,10 +437,28 @@ async function updateMapState(lat, lon, fullLabel, shortTitle = '', zoomLevel = 
 }
 
 map.on('click', (e) => {
-    if (isDrawingAoi) return;
+    // 1. Auto-collapse left panel if unpinned (runs on EVERY map click)
+    if (map.getLayer('lyr-starlink-sats') && map.queryRenderedFeatures(e.point, { layers: ['lyr-starlink-sats'] }).length) return;
+    if (!leftPanelPinned) {
+        setLeftPanelCollapsed(true);
+    }
+
+    // 2. Disable Inspected Map Point while airports or satellites are visible
+    const isLayerVisible = (id) =>
+        map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
+
+
+if (isLayerVisible('lyr-of-airports') || isLayerVisible('lyr-opensatellites') || isLayerVisible('lyr-oc-lines')) {
+    return;
+}
+
+    if (e.defaultPrevented || e.originalEvent?._skipMapInspect || isDrawingAoi) return;
+
     const { lat, lng } = e.lngLat;
     updateMapState(lat, lng, `Point Inspection (${lat.toFixed(4)}, ${lng.toFixed(4)})`, 'Inspected Map Point', null);
 });
+
+
 
 // Close inspection popup whenever the user pans or zooms
 map.on('movestart', (e) => {
@@ -661,6 +690,55 @@ function copyAoiGeoJSON() {
 /*************************************************************************
  * 9. UI TABS & STATUS HELPERS
  *************************************************************************/
+let leftPanelPinned = true;
+let leftPanelCollapsed = false;
+
+function setLeftPanelCollapsed(collapsed) {
+    const panel = document.getElementById('sidebar');
+    if (!panel || leftPanelCollapsed === collapsed) return;
+    leftPanelCollapsed = collapsed;
+    panel.classList.toggle('hidden', collapsed);
+    if (typeof map !== 'undefined' && map) {
+        setTimeout(() => map.resize(), 0);
+    }
+}
+
+function toggleLeftPanelPin() {
+    leftPanelPinned = !leftPanelPinned;
+    const btn = document.getElementById('btn-pin-panel');
+
+    if (btn) {
+        btn.dataset.pinned = String(leftPanelPinned);
+        btn.title = leftPanelPinned ? 'Unpin left panel' : 'Pin left panel open';
+        btn.classList.toggle('text-amber-500', leftPanelPinned);
+        btn.classList.toggle('text-slate-400', !leftPanelPinned);
+        btn.querySelector('i')?.classList.toggle('rotate-45', !leftPanelPinned);
+    }
+
+    if (leftPanelPinned) {
+        setLeftPanelCollapsed(false);
+    }
+}
+
+// Re-open the unpinned sidebar when the mouse reaches the far-left edge
+document.addEventListener('mousemove', (e) => {
+    if (!leftPanelPinned && leftPanelCollapsed && e.clientX <= 12 && e.clientY > 56) {
+        setLeftPanelCollapsed(false);
+    }
+});
+
+
+
+
+function getLeftPanelEl() {
+    // Matches #left-panel, #sidebar, or the first <aside> element automatically
+    return document.getElementById('left-panel') ||
+           document.getElementById('sidebar') ||
+           document.querySelector('aside');
+}
+
+
+
 function switchTab(tabName) {
     ['overlays', 'tools'].forEach(t => {
         const panel = document.getElementById('tab-panel-' + t);

@@ -116,6 +116,71 @@
 
         <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 brief-mode gap-6 transition-all duration-300">
             
+
+
+            <!-- World Map Card -->
+            <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./worldmap/thumbs/shaded_relief_color.webp">
+                
+                <!-- Clickable Image Header -->
+                <a href="./worldmap/index.html?base=shaded" class="card-header relative block p-6 flex flex-col justify-end aspect-video group/img cursor-pointer overflow-hidden border-b border-slate-800">
+                    <!-- Background Image -->
+                    <div class="card-bg-wrapper absolute inset-0 z-0 bg-slate-950">
+                        <img id="worldmap-preview-img" src="./worldmap/thumbs/shaded_relief_color.webp" alt="World Map Preview" class="w-full h-full object-cover opacity-50 transition-all duration-300 group-hover:opacity-100">
+                        <!-- Gradient Overlay -->
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/70 to-slate-900/25 transition-opacity duration-300 group-hover:opacity-0"></div>
+                    </div>
+
+                    <!-- Bottom Text Content -->
+                    <div class="card-title-wrapper relative z-10 mt-auto pt-4 transition-opacity duration-300 group-hover:opacity-0 group-hover:pointer-events-none">
+                        <h3 class="card-title text-2xl font-bold text-white drop-shadow-lg mb-2 hover:text-indigo-300 transition-colors">World Map</h3>
+                        <p class="card-desc text-slate-200 text-sm font-medium drop-shadow-md leading-relaxed">Interactive global topographic, shaded relief, and satellite imagery map explorer.</p>
+                    </div>
+                </a>
+                
+                <!-- Card Body & Links -->
+                <div class="card-body px-4 py-1 flex flex-row items-center justify-between flex-grow bg-slate-900/90 gap-3">
+                    <!-- Left Side: Links -->
+                    <div class="flex-grow min-w-0">
+                        <ul id="worldmap-link-list" class="space-y-1.5 text-sm">
+                            <li>
+                                <a href="./worldmap/index.html?base=shaded" data-img="./worldmap/thumbs/shaded_relief_color.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Shaded Relief</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="./worldmap/index.html?base=topo" data-img="./worldmap/thumbs/world_topo.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Global World Topo</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="./worldmap/index.html?base=imagery" data-img="./worldmap/thumbs/imagery_topo.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Imagery Topo</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="./worldmap/index.html?base=dark" data-img="./worldmap/thumbs/dark_carto.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Dark Topo</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <!-- Right Side: Tech Stack & Badge -->
+                    <div class="card-tech flex flex-col items-end justify-center gap-1.5 text-xs text-slate-500 border-l border-slate-800/80 pl-3 py-1 text-right shrink-0 whitespace-nowrap">
+                        <span>GIS / Maps</span>
+                        <span>Topography</span>
+                        <span>Tailwind CSS</span>
+                        
+                        <!-- Separator Line -->
+                        <div class="w-full h-px bg-slate-800/80 my-1"></div>
+                        
+                        <!-- Atlas Badge -->
+                        <span class="card-badge text-[10px] sm:text-xs font-semibold text-sky-200 bg-sky-900/60 px-2 py-1 rounded border border-sky-500/40 whitespace-nowrap">Atlas</span>
+                    </div>
+                </div>
+            </div>
+
+
             <!-- Helio Project Card -->
             <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./helio/infographics/planets/planets.webp">
                 
@@ -661,6 +726,7 @@
                 }
             };
 
+            setupImageSwap('worldmap-preview-img', '.worldmap-link', 'worldmap-link-list', './worldmap/thumbs/shaded_relief_color.webp');
             setupImageSwap('helio-preview-img', '.helio-link', 'helio-link-list', './helio/infographics/planets/planets.webp');
             setupImageSwap('money-preview-img', '.money-link', 'money-link-list', './money/infographics/US_Mortgage_Amortization_Schedule.webp');
             setupImageSwap('image-preview-img', '.image-link', 'image-link-list', './videostudio/infographics/videostudio.webp');
