@@ -61,6 +61,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "Brief",
         nav_github_source: "GitHub Source Code",
 
+        worldmap_title: "World Map",
+        worldmap_desc: "Interactive global topographic, shaded relief, and satellite imagery map explorer.",
+        worldmap_link_shaded: "Shaded Relief",
+        worldmap_link_topo: "Global World Topo",
+        worldmap_link_imagery: "Imagery Topo",
+        worldmap_link_dark: "Dark Topo",
+        tech_gis_maps: "GIS / Maps",
+        tech_topography: "Topography",
+        badge_atlas: "Atlas",
+
         helio_title: "Helio Solar System",
         helio_desc: "Interactive 3D heliocentric solar system visualization featuring planetary orbits, comets, and eclipses.",
         helio_link_solar: "Solar System View",
@@ -69,6 +79,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "Moon 3D View",
         helio_link_saturn: "Saturn 3D View",
         badge_simulations: "Simulations",
+
+        section_quick_easy: "Quick and Easy Projects",
 
         money_title: "Money & Tax Tools",
         money_desc: "Financial calculators, historical tax brackets, and budgetary simulators.",
@@ -83,8 +95,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "Image Processing",
         image_desc: "Interactive photo layout studios, grid generators, and browser-based media tools.",
         image_link_videostudio: "VideoStudio Media Editor",
+        image_link_pfs_orig: "ORIGINAL Python: Photo Film Strip",
         image_link_photocollage: "PhotoCollage Grid Studio",
-        image_link_python_orig: "OLD PhotoCollage written Python",
+        image_link_python_orig: "ORIGINAL Python: PhotoCollage",
         tech_layout_algorithms: "Layout Algorithms",
         badge_creative_studio: "Creative Studio",
 
@@ -101,8 +114,8 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_linguistics: "Linguistic Word Mechanics Puzzle",
         puzzles_link_jigsaw: "Jigsaw Puzzle Studio",
         puzzles_link_emoji: "Emoji Match Game",
-        puzzles_link_sudoku9: "Medium Sudoku (9x9)",
-        puzzles_link_sudoku12: "Giant Hard Sudoku (12x12)",
+        puzzles_link_sudoku9: "Sudoku Medium (9x9)",
+        puzzles_link_sudoku12: "Sudoku Difficult (12x12)",
         tech_game_logic: "Game Logic",
         badge_puzzle_game: "Puzzle Game",
 
@@ -122,6 +135,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "Resumen",
         nav_github_source: "Código Fuente en GitHub",
 
+        worldmap_title: "Mapa Mundial",
+        worldmap_desc: "Explorador interactivo de mapas topográficos globales, relieve sombreado e imágenes satelitales.",
+        worldmap_link_shaded: "Relieve Sombreado",
+        worldmap_link_topo: "Mapa Topográfico Global",
+        worldmap_link_imagery: "Topografía Satelital",
+        worldmap_link_dark: "Topografía Oscura",
+        tech_gis_maps: "SIG / Mapas",
+        tech_topography: "Topografía",
+        badge_atlas: "Atlas",
+
         helio_title: "Sistema Solar Helio",
         helio_desc: "Visualización 3D interactiva del sistema solar heliocéntrico con órbitas planetarias, cometas y eclipses.",
         helio_link_solar: "Vista del Sistema Solar",
@@ -130,6 +153,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "Vista 3D de la Luna",
         helio_link_saturn: "Vista 3D de Saturno",
         badge_simulations: "Simulaciones",
+
+        section_quick_easy: "Proyectos Rápidos y Sencillos",
 
         money_title: "Herramientas Fiscales y Financieras",
         money_desc: "Calculadoras financieras, tramos impositivos históricos y simuladores presupuestarios.",
@@ -144,8 +169,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "Procesamiento de Imágenes",
         image_desc: "Estudios interactivos de diseño fotográfico, generadores de cuadrículas y herramientas multimedia.",
         image_link_videostudio: "Editor Multimedia VideoStudio",
+        image_link_pfs_orig: "ORIGINAL en Python: Photo Film Strip",
         image_link_photocollage: "Estudio de Cuadrículas PhotoCollage",
-        image_link_python_orig: "ANTIGUO PhotoCollage escrito en Python",
+        image_link_python_orig: "ORIGINAL en Python: PhotoCollage",
         tech_layout_algorithms: "Algoritmos de Diseño",
         badge_creative_studio: "Estudio Creativo",
 
@@ -163,7 +189,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "Estudio de Rompecabezas Jigsaw",
         puzzles_link_emoji: "Juego de Emparejar Emojis",
         puzzles_link_sudoku9: "Sudoku Medio (9x9)",
-        puzzles_link_sudoku12: "Sudoku Gigante Difícil (12x12)",
+        puzzles_link_sudoku12: "Sudoku Difícil (12x12)",
         tech_game_logic: "Lógica de Juegos",
         badge_puzzle_game: "Juego de Ingenio",
 
@@ -183,6 +209,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "Compact",
         nav_github_source: "Code Source GitHub",
 
+        worldmap_title: "Carte du Monde",
+        worldmap_desc: "Explorateur interactif de cartes topographiques mondiales, relief ombré et imagerie satellite.",
+        worldmap_link_shaded: "Relief Ombré",
+        worldmap_link_topo: "Topographie Mondiale",
+        worldmap_link_imagery: "Imagerie Topographique",
+        worldmap_link_dark: "Topographie Sombre",
+        tech_gis_maps: "SIG / Cartes",
+        tech_topography: "Topographie",
+        badge_atlas: "Atlas",
+
         helio_title: "Système Solaire Helio",
         helio_desc: "Visualisation 3D interactive du système solaire héliocentrique avec orbites planétaires, comètes et éclipses.",
         helio_link_solar: "Vue du Système Solaire",
@@ -191,6 +227,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "Vue 3D de la Lune",
         helio_link_saturn: "Vue 3D de Saturne",
         badge_simulations: "Simulations",
+
+        section_quick_easy: "Projets Rapides et Simples",
 
         money_title: "Outils Financiers et Fiscaux",
         money_desc: "Calculatrices financières, tranches d'imposition historiques et simulateurs budgétaires.",
@@ -205,8 +243,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "Traitement d'Images",
         image_desc: "Studios de mise en page photo interactifs, générateurs de grilles et outils multimédias.",
         image_link_videostudio: "Éditeur Multimédia VideoStudio",
+        image_link_pfs_orig: "ORIGINAL Python : Photo Film Strip",
         image_link_photocollage: "Studio de Grilles PhotoCollage",
-        image_link_python_orig: "ANCIEN PhotoCollage écrit en Python",
+        image_link_python_orig: "ORIGINAL Python : PhotoCollage",
         tech_layout_algorithms: "Algorithmes de Mise en Page",
         badge_creative_studio: "Studio Créatif",
 
@@ -224,7 +263,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "Studio de Puzzle Jigsaw",
         puzzles_link_emoji: "Jeu de Paires d'Émojis",
         puzzles_link_sudoku9: "Sudoku Moyen (9x9)",
-        puzzles_link_sudoku12: "Sudoku Géant Difficile (12x12)",
+        puzzles_link_sudoku12: "Sudoku Difficile (12x12)",
         tech_game_logic: "Logique de Jeu",
         badge_puzzle_game: "Jeu de Réflexion",
 
@@ -244,6 +283,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "Kompakt",
         nav_github_source: "GitHub-Quellcode",
 
+        worldmap_title: "Weltkarte",
+        worldmap_desc: "Interaktiver globaler Karten-Explorer für Topografie, Schummerung und Satellitenbilder.",
+        worldmap_link_shaded: "Schummerung",
+        worldmap_link_topo: "Globale Welt-Topografie",
+        worldmap_link_imagery: "Satelliten-Topografie",
+        worldmap_link_dark: "Dunkle Topografie",
+        tech_gis_maps: "GIS / Karten",
+        tech_topography: "Topografie",
+        badge_atlas: "Atlas",
+
         helio_title: "Helio Sonnensystem",
         helio_desc: "Interaktive 3D-Visualisierung des heliozentrischen Sonnensystems mit Planetenbahnen, Kometen und Finsternissen.",
         helio_link_solar: "Sonnensystem-Ansicht",
@@ -252,6 +301,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "Mond 3D-Ansicht",
         helio_link_saturn: "Saturn 3D-Ansicht",
         badge_simulations: "Simulationen",
+
+        section_quick_easy: "Schnelle & Einfache Projekte",
 
         money_title: "Finanz- & Steuer-Tools",
         money_desc: "Finanzrechner, historische Steuertarife und Haushaltssimulatoren.",
@@ -266,8 +317,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "Bildverarbeitung",
         image_desc: "Interaktive Fotolayout-Studios, Rastergeneratoren und browserbasierte Medientools.",
         image_link_videostudio: "VideoStudio Medieneditor",
+        image_link_pfs_orig: "ORIGINAL Python: Photo Film Strip",
         image_link_photocollage: "PhotoCollage Raster-Studio",
-        image_link_python_orig: "ALTES in Python geschriebenes PhotoCollage",
+        image_link_python_orig: "ORIGINAL Python: PhotoCollage",
         tech_layout_algorithms: "Layout-Algorithmen",
         badge_creative_studio: "Kreativstudio",
 
@@ -284,8 +336,8 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_linguistics: "Linguistisches Wortmechanik-Rätsel",
         puzzles_link_jigsaw: "Puzzle-Studio",
         puzzles_link_emoji: "Emoji-Memory-Spiel",
-        puzzles_link_sudoku9: "Mittleres Sudoku (9x9)",
-        puzzles_link_sudoku12: "Riesiges Schweres Sudoku (12x12)",
+        puzzles_link_sudoku9: "Sudoku Mittel (9x9)",
+        puzzles_link_sudoku12: "Sudoku Schwer (12x12)",
         tech_game_logic: "Spiellogik",
         badge_puzzle_game: "Denkspiel",
 
@@ -305,6 +357,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "Resumo",
         nav_github_source: "Código-Fonte no GitHub",
 
+        worldmap_title: "Mapa Mundial",
+        worldmap_desc: "Explorador interativo de mapas topográficos globais, relevo sombreado e imagens de satélite.",
+        worldmap_link_shaded: "Relevo Sombreado",
+        worldmap_link_topo: "Topografia Mundial Global",
+        worldmap_link_imagery: "Topografia por Satélite",
+        worldmap_link_dark: "Topografia Escura",
+        tech_gis_maps: "SIG / Mapas",
+        tech_topography: "Topografia",
+        badge_atlas: "Atlas",
+
         helio_title: "Sistema Solar Helio",
         helio_desc: "Visualização 3D interativa do sistema solar heliocêntrico com órbitas planetárias, cometas e eclipses.",
         helio_link_solar: "Visão do Sistema Solar",
@@ -313,6 +375,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "Visão 3D da Lua",
         helio_link_saturn: "Visão 3D de Saturno",
         badge_simulations: "Simulações",
+
+        section_quick_easy: "Projetos Rápidos e Fáceis",
 
         money_title: "Ferramentas Financeiras e Fiscais",
         money_desc: "Calculadoras financeiras, faixas de impostos históricas e simuladores orçamentários.",
@@ -327,8 +391,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "Processamento de Imagem",
         image_desc: "Estúdios interativos de layout de fotos, geradores de grade e ferramentas de mídia no navegador.",
         image_link_videostudio: "Editor de Mídia VideoStudio",
+        image_link_pfs_orig: "ORIGINAL em Python: Photo Film Strip",
         image_link_photocollage: "Estúdio de Grade PhotoCollage",
-        image_link_python_orig: "ANTIGO PhotoCollage escrito em Python",
+        image_link_python_orig: "ORIGINAL em Python: PhotoCollage",
         tech_layout_algorithms: "Algoritmos de Layout",
         badge_creative_studio: "Estúdio Criativo",
 
@@ -346,7 +411,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "Estúdio de Quebra-Cabeça Jigsaw",
         puzzles_link_emoji: "Jogo de Combinar Emojis",
         puzzles_link_sudoku9: "Sudoku Médio (9x9)",
-        puzzles_link_sudoku12: "Sudoku Gigante Difícil (12x12)",
+        puzzles_link_sudoku12: "Sudoku Difícil (12x12)",
         tech_game_logic: "Lógica de Jogo",
         badge_puzzle_game: "Jogo de Quebra-Cabeça",
 
@@ -366,6 +431,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "Compatto",
         nav_github_source: "Codice Sorgente GitHub",
 
+        worldmap_title: "Mappa del Mondo",
+        worldmap_desc: "Esploratore interattivo di mappe topografiche globali, rilievo ombreggiato e immagini satellitari.",
+        worldmap_link_shaded: "Rilievo Ombreggiato",
+        worldmap_link_topo: "Topografia Mondiale Globale",
+        worldmap_link_imagery: "Topografia Satellitare",
+        worldmap_link_dark: "Topografia Scura",
+        tech_gis_maps: "GIS / Mappe",
+        tech_topography: "Topografia",
+        badge_atlas: "Atlante",
+
         helio_title: "Sistema Solare Helio",
         helio_desc: "Visualizzazione 3D interattiva del sistema solare eliocentrico con orbite planetarie, comete ed eclissi.",
         helio_link_solar: "Vista Sistema Solare",
@@ -374,6 +449,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "Vista 3D della Luna",
         helio_link_saturn: "Vista 3D di Saturno",
         badge_simulations: "Simulazioni",
+
+        section_quick_easy: "Progetti Rapidi e Semplici",
 
         money_title: "Strumenti Finanziari e Fiscali",
         money_desc: "Calcolatori finanziari, scaglioni fiscali storici e simulatori di bilancio.",
@@ -388,8 +465,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "Elaborazione Immagini",
         image_desc: "Studi interattivi di layout fotografico, generatori di griglie e strumenti multimediali.",
         image_link_videostudio: "Editor Multimediale VideoStudio",
+        image_link_pfs_orig: "ORIGINALE Python: Photo Film Strip",
         image_link_photocollage: "Studio Griglia PhotoCollage",
-        image_link_python_orig: "VECCHIO PhotoCollage scritto in Python",
+        image_link_python_orig: "ORIGINALE Python: PhotoCollage",
         tech_layout_algorithms: "Algoritmi di Layout",
         badge_creative_studio: "Studio Creativo",
 
@@ -407,7 +485,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "Studio Puzzle Jigsaw",
         puzzles_link_emoji: "Gioco di Abbinamento Emoji",
         puzzles_link_sudoku9: "Sudoku Medio (9x9)",
-        puzzles_link_sudoku12: "Sudoku Gigante Difficile (12x12)",
+        puzzles_link_sudoku12: "Sudoku Difficile (12x12)",
         tech_game_logic: "Logica di Gioco",
         badge_puzzle_game: "Gioco Rompicapo",
 
@@ -427,6 +505,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "简略视图",
         nav_github_source: "GitHub 源代码",
 
+        worldmap_title: "世界地图",
+        worldmap_desc: "交互式全球地形图、晕渲地貌与卫星影像地图浏览器。",
+        worldmap_link_shaded: "晕渲地形",
+        worldmap_link_topo: "全球地形图",
+        worldmap_link_imagery: "卫星影像地形",
+        worldmap_link_dark: "深色地形图",
+        tech_gis_maps: "GIS / 地图",
+        tech_topography: "地形测绘",
+        badge_atlas: "地图集",
+
         helio_title: "Helio 太阳系模拟器",
         helio_desc: "交互式 3D 日心太阳系可视化，包含行星轨道、彗星和日食模拟。",
         helio_link_solar: "太阳系全景视图",
@@ -435,6 +523,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "月球 3D 视图",
         helio_link_saturn: "土星 3D 视图",
         badge_simulations: "科学模拟",
+
+        section_quick_easy: "快捷实用项目",
 
         money_title: "金融与税务工具",
         money_desc: "金融计算器、历史税率档次与联邦预算模拟器。",
@@ -449,8 +539,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "图像与媒体处理",
         image_desc: "交互式照片排版工作室、网格拼图生成器及浏览器端媒体工具。",
         image_link_videostudio: "VideoStudio 媒体编辑器",
+        image_link_pfs_orig: "原版 Python：Photo Film Strip",
         image_link_photocollage: "PhotoCollage 网格拼图室",
-        image_link_python_orig: "旧版 Python 编写的 PhotoCollage",
+        image_link_python_orig: "原版 Python：PhotoCollage",
         tech_layout_algorithms: "排版算法",
         badge_creative_studio: "创意工坊",
 
@@ -468,7 +559,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "Jigsaw 拼图工作室",
         puzzles_link_emoji: "Emoji 记忆配对游戏",
         puzzles_link_sudoku9: "中等数独 (9x9)",
-        puzzles_link_sudoku12: "巨型困难数独 (12x12)",
+        puzzles_link_sudoku12: "困难数独 (12x12)",
         tech_game_logic: "游戏逻辑",
         badge_puzzle_game: "益智游戏",
 
@@ -488,6 +579,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "コンパクト表示",
         nav_github_source: "GitHub ソースコード",
 
+        worldmap_title: "世界地図",
+        worldmap_desc: "世界の地形図、陰影起伏図、衛星画像を探索できるインタラクティブマップ。",
+        worldmap_link_shaded: "陰影起伏図",
+        worldmap_link_topo: "世界地形図",
+        worldmap_link_imagery: "衛星地形図",
+        worldmap_link_dark: "ダーク地形図",
+        tech_gis_maps: "GIS / マップ",
+        tech_topography: "地形図",
+        badge_atlas: "地図帳",
+
         helio_title: "Helio 太陽系シミュレーター",
         helio_desc: "惑星の軌道、彗星、日食を再現したインタラクティブな3D太陽系ビジュアライゼーション。",
         helio_link_solar: "太陽系ビュー",
@@ -496,6 +597,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "月 3Dビュー",
         helio_link_saturn: "土星 3Dビュー",
         badge_simulations: "シミュレーション",
+
+        section_quick_easy: "手軽なプロジェクト",
 
         money_title: "金融・税務ツール",
         money_desc: "金融計算機、歴代の税率ブラケット、および連邦予算シミュレーター。",
@@ -510,8 +613,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "画像・メディア処理",
         image_desc: "インタラクティブな写真レイアウトスタジオ、グリッド生成、ブラウザメディアツール。",
         image_link_videostudio: "VideoStudio メディアエディター",
+        image_link_pfs_orig: "オリジナル Python：Photo Film Strip",
         image_link_photocollage: "PhotoCollage グリッドスタジオ",
-        image_link_python_orig: "Pythonで書かれた旧PhotoCollage",
+        image_link_python_orig: "オリジナル Python：PhotoCollage",
         tech_layout_algorithms: "レイアウトアルゴリズム",
         badge_creative_studio: "クリエイティブ",
 
@@ -529,7 +633,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "ジグソーパズルスタジオ",
         puzzles_link_emoji: "絵文字マッチゲーム",
         puzzles_link_sudoku9: "中級数独 (9x9)",
-        puzzles_link_sudoku12: "特大ハード数独 (12x12)",
+        puzzles_link_sudoku12: "上級数独 (12x12)",
         tech_game_logic: "ゲームロジック",
         badge_puzzle_game: "パズルゲーム",
 
@@ -549,6 +653,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "간략 보기",
         nav_github_source: "GitHub 소스 코드",
 
+        worldmap_title: "세계 지도",
+        worldmap_desc: "대화형 전 세계 지형도, 음영 기복도 및 위성 이미지 지도 탐색기.",
+        worldmap_link_shaded: "음영 기복도",
+        worldmap_link_topo: "글로벌 세계 지형도",
+        worldmap_link_imagery: "위성 지형도",
+        worldmap_link_dark: "다크 지형도",
+        tech_gis_maps: "GIS / 지도",
+        tech_topography: "지형학",
+        badge_atlas: "지도책",
+
         helio_title: "Helio 태양계 시뮬레이터",
         helio_desc: "행성 궤도, 혜성 및 일식을 포함한 대화형 3D 태양계 시각화 도구입니다.",
         helio_link_solar: "태양계 전체 보기",
@@ -557,6 +671,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "달 3D 보기",
         helio_link_saturn: "토성 3D 보기",
         badge_simulations: "시뮬레이션",
+
+        section_quick_easy: "빠르고 간편한 프로젝트",
 
         money_title: "금융 및 세금 도구",
         money_desc: "금융 계산기, 연도별 세율표 및 연방 예산 시뮬레이터.",
@@ -571,8 +687,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "이미지 및 미디어 처리",
         image_desc: "대화형 사진 레이아웃 스튜디오, 그리드 생성기 및 브라우저 미디어 도구.",
         image_link_videostudio: "VideoStudio 미디어 편집기",
+        image_link_pfs_orig: "오리지널 Python: Photo Film Strip",
         image_link_photocollage: "PhotoCollage 그리드 스튜디오",
-        image_link_python_orig: "Python으로 작성된 구버전 PhotoCollage",
+        image_link_python_orig: "오리지널 Python: PhotoCollage",
         tech_layout_algorithms: "레이아웃 알고리즘",
         badge_creative_studio: "크리에이티브 스튜디오",
 
@@ -590,7 +707,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "직소 퍼즐 스튜디오",
         puzzles_link_emoji: "이모지 매치 게임",
         puzzles_link_sudoku9: "중급 스도쿠 (9x9)",
-        puzzles_link_sudoku12: "초대형 고급 스도쿠 (12x12)",
+        puzzles_link_sudoku12: "고급 스도쿠 (12x12)",
         tech_game_logic: "게임 로직",
         badge_puzzle_game: "퍼즐 게임",
 
@@ -610,6 +727,16 @@ window.INDEX_TRANSLATIONS = {
         nav_brief: "Кратко",
         nav_github_source: "Исходный код GitHub",
 
+        worldmap_title: "Карта мира",
+        worldmap_desc: "Интерактивный обозреватель мировых топографических карт, отмывки рельефа и спутниковых снимков.",
+        worldmap_link_shaded: "Отмывка рельефа",
+        worldmap_link_topo: "Мировая топография",
+        worldmap_link_imagery: "Спутниковая топография",
+        worldmap_link_dark: "Тёмная топография",
+        tech_gis_maps: "ГИС / Карты",
+        tech_topography: "Топография",
+        badge_atlas: "Атлас",
+
         helio_title: "Солнечная система Helio",
         helio_desc: "Интерактивная 3D-визуализация гелиоцентрической Солнечной системы с орбитами планет, кометами и затмениями.",
         helio_link_solar: "Вид Солнечной системы",
@@ -618,6 +745,8 @@ window.INDEX_TRANSLATIONS = {
         helio_link_moon: "3D-вид Луны",
         helio_link_saturn: "3D-вид Сатурна",
         badge_simulations: "Симуляции",
+
+        section_quick_easy: "Быстрые и простые проекты",
 
         money_title: "Финансы и налоги",
         money_desc: "Финансовые калькуляторы, исторические налоговые шкалы и симуляторы бюджета.",
@@ -632,8 +761,9 @@ window.INDEX_TRANSLATIONS = {
         image_title: "Обработка изображений",
         image_desc: "Интерактивные фотостудии, генераторы сеток и браузерные медиа-инструменты.",
         image_link_videostudio: "Медиаредактор VideoStudio",
+        image_link_pfs_orig: "ОРИГИНАЛ на Python: Photo Film Strip",
         image_link_photocollage: "Фотоколлаж-студия",
-        image_link_python_orig: "СТАРЫЙ PhotoCollage, написанный на Python",
+        image_link_python_orig: "ОРИГИНАЛ на Python: PhotoCollage",
         tech_layout_algorithms: "Алгоритмы компоновки",
         badge_creative_studio: "Творческая студия",
 
@@ -651,7 +781,7 @@ window.INDEX_TRANSLATIONS = {
         puzzles_link_jigsaw: "Студия пазлов Jigsaw",
         puzzles_link_emoji: "Игра «Найди пару эмодзи»",
         puzzles_link_sudoku9: "Среднее судоку (9x9)",
-        puzzles_link_sudoku12: "Гигантское сложное судоку (12x12)",
+        puzzles_link_sudoku12: "Сложное судоку (12x12)",
         tech_game_logic: "Игровая логика",
         badge_puzzle_game: "Головоломка",
 
@@ -684,7 +814,7 @@ window.initIndexTranslations = function () {
                 localStorage.setItem(STORAGE_KEY, selectedLangCode);
             }
         } else {
-            selectedLangCode = localStorage.getItem(STORAGE_KEY) || 'auto';
+            selectedLangCode = (localStorage.getItem(STORAGE_KEY) || 'auto').toLowerCase();
         }
     } catch (_) {
         if (urlLang) selectedLangCode = urlLang.toLowerCase();
@@ -692,6 +822,7 @@ window.initIndexTranslations = function () {
 
     function resolveLanguageCode(code) {
         if (code && code !== 'auto') {
+            if (code === 'en' || code.startsWith('en-')) return 'en';
             return window.INDEX_TRANSLATIONS[code] ? code : 'en';
         }
         const navLang = ((navigator.languages && navigator.languages[0]) || navigator.language || 'en')
@@ -702,10 +833,11 @@ window.initIndexTranslations = function () {
 
     function applyTranslations(langChoice) {
         selectedLangCode = langChoice;
+        const isEnglishChoice = langChoice === 'en' || langChoice.startsWith('en-');
         const activeLang = resolveLanguageCode(langChoice);
         const hasTranslation = Boolean(
             langChoice === 'auto' ||
-            langChoice === 'en' ||
+            isEnglishChoice ||
             window.INDEX_TRANSLATIONS[langChoice]
         );
 
@@ -714,24 +846,26 @@ window.initIndexTranslations = function () {
 
         document.documentElement.lang = activeLang;
 
-        const elements = document.querySelectorAll('[data-i18n]');
-        elements.forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            if (hasTranslation && dict[key] !== undefined && dict[key] !== '') {
-                el.textContent = dict[key];
-                el.classList.remove('i18n-missing');
-                el.removeAttribute('title');
-            } else if (fallbackDict[key] !== undefined) {
-                // English fallback with red styling if an untranslated language was chosen in languages.html
-                el.textContent = fallbackDict[key];
-                if (!hasTranslation) {
+        // Skip DOM text translation when the page is already in native English
+        const isNativeEnglish = hasTranslation && activeLang === 'en';
+        if (!isNativeEnglish) {
+            const elements = document.querySelectorAll('[data-i18n]');
+            elements.forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (hasTranslation && dict[key] !== undefined && dict[key] !== '') {
+                    el.textContent = dict[key];
+                    el.classList.remove('i18n-missing');
+                    el.removeAttribute('title');
+                } else {
+                    // Keep native HTML English text (or fallback) and mark missing in red
+                    if (!el.textContent.trim() && fallbackDict[key] !== undefined) {
+                        el.textContent = fallbackDict[key];
+                    }
                     el.classList.add('i18n-missing');
                     el.setAttribute('title', `No [${langChoice}] translation available — showing English`);
-                } else {
-                    el.classList.remove('i18n-missing');
                 }
-            }
-        });
+            });
+        }
 
         // Update the Language button label and ensure all Language links carry ?from=index&lang=...
         const langLabel = document.getElementById('current-lang-label');

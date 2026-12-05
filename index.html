@@ -116,67 +116,67 @@
 
         <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 brief-mode gap-6 transition-all duration-300">
 
-            <!-- World Map Card -->
-            <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./worldmap/thumbs/shaded_relief_color.webp">
-                
-                <!-- Clickable Image Header -->
-                <a href="./worldmap/index.html?base=shaded" class="card-header relative block p-6 flex flex-col justify-end aspect-video group/img cursor-pointer overflow-hidden border-b border-slate-800">
-                    <!-- Background Image -->
-                    <div class="card-bg-wrapper absolute inset-0 z-0 bg-slate-950">
-                        <img id="worldmap-preview-img" src="./worldmap/thumbs/shaded_relief_color.webp" alt="World Map Preview" class="w-full h-full object-cover opacity-50 transition-all duration-300 group-hover:opacity-100">
-                        <!-- Gradient Overlay -->
-                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/70 to-slate-900/25 transition-opacity duration-300 group-hover:opacity-0"></div>
-                    </div>
+<!-- World Map Card -->
+<div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./worldmap/thumbs/shaded_relief_color.webp">
+    
+    <!-- Clickable Image Header -->
+    <a href="./worldmap/index.html?base=shaded" class="card-header relative block p-6 flex flex-col justify-end aspect-video group/img cursor-pointer overflow-hidden border-b border-slate-800">
+        <!-- Background Image -->
+        <div class="card-bg-wrapper absolute inset-0 z-0 bg-slate-950">
+            <img id="worldmap-preview-img" src="./worldmap/thumbs/shaded_relief_color.webp" alt="World Map Preview" class="w-full h-full object-cover opacity-50 transition-all duration-300 group-hover:opacity-100">
+            <!-- Gradient Overlay -->
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/70 to-slate-900/25 transition-opacity duration-300 group-hover:opacity-0"></div>
+        </div>
 
-                    <!-- Bottom Text Content -->
-                    <div class="card-title-wrapper relative z-10 mt-auto pt-4 transition-opacity duration-300 group-hover:opacity-0 group-hover:pointer-events-none">
-                        <h3 class="card-title text-2xl font-bold text-white drop-shadow-lg mb-2 hover:text-indigo-300 transition-colors">World Map</h3>
-                        <p class="card-desc text-slate-200 text-sm font-medium drop-shadow-md leading-relaxed">Interactive global topographic, shaded relief, and satellite imagery map explorer.</p>
-                    </div>
-                </a>
-                
-                <!-- Card Body & Links -->
-                <div class="card-body px-4 py-1 flex flex-row items-center justify-between flex-grow bg-slate-900/90 gap-3">
-                    <!-- Left Side: Links -->
-                    <div class="flex-grow min-w-0">
-                        <ul id="worldmap-link-list" class="space-y-1.5 text-sm">
-                            <li>
-                                <a href="./worldmap/index.html?base=shaded" data-img="./worldmap/thumbs/shaded_relief_color.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Shaded Relief</span>
-                                </a>
-                            </li>
-                            <li>
-                                <a href="./worldmap/index.html?base=topo" data-img="./worldmap/thumbs/world_topo.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Global World Topo</span>
-                                </a>
-                            </li>
-                            <li>
-                                <a href="./worldmap/index.html?base=imagery" data-img="./worldmap/thumbs/imagery_topo.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Imagery Topo</span>
-                                </a>
-                            </li>
-                            <li>
-                                <a href="./worldmap/index.html?base=dark" data-img="./worldmap/thumbs/dark_carto.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate">Dark Topo</span>
-                                </a>
-                            </li>
-                        </ul>
-                    </div>
-                    
-                    <!-- Right Side: Tech Stack & Badge -->
-                    <div class="card-tech flex flex-col items-end justify-center gap-1.5 text-xs text-slate-500 border-l border-slate-800/80 pl-3 py-1 text-right shrink-0 whitespace-nowrap">
-                        <span>GIS / Maps</span>
-                        <span>Topography</span>
-                        <span>Tailwind CSS</span>
-                        
-                        <!-- Separator Line -->
-                        <div class="w-full h-px bg-slate-800/80 my-1"></div>
-                        
-                        <!-- Atlas Badge -->
-                        <span class="card-badge text-[10px] sm:text-xs font-semibold text-sky-200 bg-sky-900/60 px-2 py-1 rounded border border-sky-500/40 whitespace-nowrap">Atlas</span>
-                    </div>
-                </div>
-            </div>
+        <!-- Bottom Text Content -->
+        <div class="card-title-wrapper relative z-10 mt-auto pt-4 transition-opacity duration-300 group-hover:opacity-0 group-hover:pointer-events-none">
+            <h3 class="card-title text-2xl font-bold text-white drop-shadow-lg mb-2 hover:text-indigo-300 transition-colors" data-i18n="worldmap_title">World Map</h3>
+            <p class="card-desc text-slate-200 text-sm font-medium drop-shadow-md leading-relaxed" data-i18n="worldmap_desc">Interactive global topographic, shaded relief, and satellite imagery map explorer.</p>
+        </div>
+    </a>
+    
+    <!-- Card Body & Links -->
+    <div class="card-body px-4 py-1 flex flex-row items-center justify-between flex-grow bg-slate-900/90 gap-3">
+        <!-- Left Side: Links -->
+        <div class="flex-grow min-w-0">
+            <ul id="worldmap-link-list" class="space-y-1.5 text-sm">
+                <li>
+                    <a href="./worldmap/index.html?base=shaded" data-img="./worldmap/thumbs/shaded_relief_color.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                        <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="worldmap_link_shaded">Shaded Relief</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="./worldmap/index.html?base=topo" data-img="./worldmap/thumbs/world_topo.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                        <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="worldmap_link_topo">Global World Topo</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="./worldmap/index.html?base=imagery" data-img="./worldmap/thumbs/imagery_topo.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                        <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="worldmap_link_imagery">Imagery Topo</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="./worldmap/index.html?base=dark" data-img="./worldmap/thumbs/dark_carto.webp" class="worldmap-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                        <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="worldmap_link_dark">Dark Topo</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        
+        <!-- Right Side: Tech Stack & Badge -->
+        <div class="card-tech flex flex-col items-end justify-center gap-1.5 text-xs text-slate-500 border-l border-slate-800/80 pl-3 py-1 text-right shrink-0 whitespace-nowrap">
+            <span data-i18n="tech_gis_maps">GIS / Maps</span>
+            <span data-i18n="tech_topography">Topography</span>
+            <span>Tailwind CSS</span>
+            
+            <!-- Separator Line -->
+            <div class="w-full h-px bg-slate-800/80 my-1"></div>
+            
+            <!-- Atlas Badge -->
+            <span class="card-badge text-[10px] sm:text-xs font-semibold text-sky-200 bg-sky-900/60 px-2 py-1 rounded border border-sky-500/40 whitespace-nowrap" data-i18n="badge_atlas">Atlas</span>
+        </div>
+    </div>
+</div>
 
             <!-- Helio Project Card -->
             <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./helio/infographics/planets/planets.webp">
@@ -297,14 +297,81 @@
                 </div>
             </div>
 
-            <!-- Quick and Easy Projects Banner -->
-            <div class="col-span-full mt-2 px-4 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-3 shadow-md">
-                <span class="text-indigo-400 text-sm">⚡</span>
-                <h2 class="text-sm sm:text-base font-bold tracking-wide text-slate-100 uppercase">Quick and Easy Projects</h2>
-                <div class="h-px flex-grow bg-gradient-to-r from-indigo-500/40 via-slate-700/60 to-transparent"></div>
+<!-- Quick and Easy Projects Banner -->
+<div class="col-span-full mt-2 px-4 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-3 shadow-md">
+    <span class="text-indigo-400 text-sm">⚡</span>
+    <h2 class="text-sm sm:text-base font-bold tracking-wide text-slate-100 uppercase" data-i18n="section_quick_easy">Quick and Easy Projects</h2>
+    <div class="h-px flex-grow bg-gradient-to-r from-indigo-500/40 via-slate-700/60 to-transparent"></div>
+</div>
+            <!-- Image Processing Card -->
+            <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./videostudio/infographics/videostudio.webp">
+                
+                <!-- Clickable Image Header -->
+                <a href="./videostudio/videostudio.html" class="card-header relative block p-6 flex flex-col justify-end aspect-video group/img cursor-pointer overflow-hidden border-b border-slate-800">
+                    <!-- Background Image -->
+                    <div class="card-bg-wrapper absolute inset-0 z-0 bg-slate-950">
+                        <img id="image-preview-img" src="./videostudio/infographics/videostudio.webp" alt="Image Processing Preview" class="w-full h-full object-cover opacity-50 transition-all duration-300 group-hover:opacity-100">
+                        <!-- Gradient Overlay -->
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/70 to-slate-900/25 transition-opacity duration-300 group-hover:opacity-0"></div>
+                    </div>
+
+                    <!-- Bottom Text Content -->
+                    <div class="card-title-wrapper relative z-10 mt-auto pt-4 transition-opacity duration-300 group-hover:opacity-0 group-hover:pointer-events-none">
+                        <h3 class="card-title text-2xl font-bold text-white drop-shadow-lg mb-2 hover:text-indigo-300 transition-colors" data-i18n="image_title">Image Processing</h3>
+                        <p class="card-desc text-slate-200 text-sm font-medium drop-shadow-md leading-relaxed" data-i18n="image_desc">Interactive photo layout studios, grid generators, and browser-based media tools.</p>
+                    </div>
+                </a>
+                
+                <!-- Card Body & Links -->
+                <div class="card-body px-4 py-1 flex flex-row items-center justify-between flex-grow bg-slate-900/90 gap-3">
+                    <!-- Left Side: Links -->
+                    <div class="flex-grow min-w-0">
+                        <ul id="image-link-list" class="space-y-1.5 text-sm">
+                            <li>
+                                <a href="./videostudio/videostudio.html" data-img="./videostudio/infographics/videostudio.webp" class="image-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="image_link_videostudio">VideoStudio Media Editor</span>
+                                </a>
+                            </li>
+
+
+<li>
+    <a href="https://github.com/PhotoFilmStrip/PFS" data-img="./photocollage/infographics/videostudio.webp" class="image-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+        <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="image_link_pfs_orig">ORIGINAL Python: Photo Film Strip</span>
+    </a>
+</li>
+
+                            <br>
+                            <li>
+                                <a href="./photocollage/photocollage.html" data-img="./photocollage/infographics/photocollage.webp" class="image-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="image_link_photocollage">PhotoCollage Grid Studio</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="https://github.com/adrienverge/PhotoCollage/" data-img="./photocollage/infographics/photocollage.webp" class="image-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="image_link_python_orig">ORIGINAL Python: PhotoCollage</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <!-- Right Side: Tech Stack & Badge -->
+                    <div class="card-tech flex flex-col items-end justify-center gap-1.5 text-xs text-slate-500 border-l border-slate-800/80 pl-3 py-1 text-right shrink-0 whitespace-nowrap">
+                        <span>HTML5 Canvas</span>
+                        <span data-i18n="tech_layout_algorithms">Layout Algorithms</span>
+                        <span>Tailwind CSS</span>
+                        
+                        <!-- Separator Line -->
+                        <div class="w-full h-px bg-slate-800/80 my-1"></div>
+                        
+                        <!-- Creative Studio Badge -->
+                        <span class="card-badge text-[10px] sm:text-xs font-semibold text-amber-200 bg-amber-900/60 px-2 py-1 rounded border border-amber-500/40 whitespace-nowrap" data-i18n="badge_creative_studio">Creative Studio</span>
+                    </div>
+                </div>
             </div>
 
-            <!-- Money & Tax Tools Card -->
+
+
+<!-- Money & Tax Tools Card -->
             <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./money/infographics/US_Mortgage_Amortization_Schedule.webp">
                 
                 <!-- Clickable Image Header -->
@@ -370,69 +437,6 @@
                     </div>
                 </div>
             </div>
-
-
-
-            <!-- Image Processing Card -->
-            <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./videostudio/infographics/videostudio.webp">
-                
-                <!-- Clickable Image Header -->
-                <a href="./videostudio/videostudio.html" class="card-header relative block p-6 flex flex-col justify-end aspect-video group/img cursor-pointer overflow-hidden border-b border-slate-800">
-                    <!-- Background Image -->
-                    <div class="card-bg-wrapper absolute inset-0 z-0 bg-slate-950">
-                        <img id="image-preview-img" src="./videostudio/infographics/videostudio.webp" alt="Image Processing Preview" class="w-full h-full object-cover opacity-50 transition-all duration-300 group-hover:opacity-100">
-                        <!-- Gradient Overlay -->
-                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/70 to-slate-900/25 transition-opacity duration-300 group-hover:opacity-0"></div>
-                    </div>
-
-                    <!-- Bottom Text Content -->
-                    <div class="card-title-wrapper relative z-10 mt-auto pt-4 transition-opacity duration-300 group-hover:opacity-0 group-hover:pointer-events-none">
-                        <h3 class="card-title text-2xl font-bold text-white drop-shadow-lg mb-2 hover:text-indigo-300 transition-colors" data-i18n="image_title">Image Processing</h3>
-                        <p class="card-desc text-slate-200 text-sm font-medium drop-shadow-md leading-relaxed" data-i18n="image_desc">Interactive photo layout studios, grid generators, and browser-based media tools.</p>
-                    </div>
-                </a>
-                
-                <!-- Card Body & Links -->
-                <div class="card-body px-4 py-1 flex flex-row items-center justify-between flex-grow bg-slate-900/90 gap-3">
-                    <!-- Left Side: Links -->
-                    <div class="flex-grow min-w-0">
-                        <ul id="image-link-list" class="space-y-1.5 text-sm">
-                            <li>
-                                <a href="./videostudio/videostudio.html" data-img="./videostudio/infographics/videostudio.webp" class="image-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="image_link_videostudio">VideoStudio Media Editor</span>
-                                </a>
-                            </li><br>
-                            <li>
-                                <a href="./photocollage/photocollage.html" data-img="./photocollage/infographics/photocollage.webp" class="image-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="image_link_photocollage">PhotoCollage Grid Studio</span>
-                                </a>
-                            </li>
-                            <li>
-                                <a href="https://github.com/adrienverge/PhotoCollage/" data-img="./photocollage/infographics/photocollage.webp" class="image-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="image_link_python_orig">ORIGINAL Python Version of PhotoCollage</span>
-                                </a>
-                            </li>
-                        </ul>
-                    </div>
-                    
-                    <!-- Right Side: Tech Stack & Badge -->
-                    <div class="card-tech flex flex-col items-end justify-center gap-1.5 text-xs text-slate-500 border-l border-slate-800/80 pl-3 py-1 text-right shrink-0 whitespace-nowrap">
-                        <span>HTML5 Canvas</span>
-                        <span data-i18n="tech_layout_algorithms">Layout Algorithms</span>
-                        <span>Tailwind CSS</span>
-                        
-                        <!-- Separator Line -->
-                        <div class="w-full h-px bg-slate-800/80 my-1"></div>
-                        
-                        <!-- Creative Studio Badge -->
-                        <span class="card-badge text-[10px] sm:text-xs font-semibold text-amber-200 bg-amber-900/60 px-2 py-1 rounded border border-amber-500/40 whitespace-nowrap" data-i18n="badge_creative_studio">Creative Studio</span>
-                    </div>
-                </div>
-            </div>
-
-
-
-
             
             <!-- Logic & Word Puzzles Card -->
             <div class="project-card bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-full shadow-lg group relative" data-default-img="./wordgame/infographics/words_flash_cards.webp">
@@ -475,12 +479,12 @@
                             </li>
                             <li>
                                 <a href="wordgame/sudoku.html?size=9&difficulty=medium" data-img="./wordgame/infographics/sudoku9.webp" class="sudoku-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="puzzles_link_sudoku9">Medium Sudoku (9x9)</span>
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="puzzles_link_sudoku9">Sudoku Medium (9x9)</span>
                                 </a>
                             </li>
                             <li>
                                 <a href="wordgame/sudoku.html?size=12&random=1&bighint=1&difficulty=hard" data-img="./wordgame/infographics/sudoku12.webp" class="sudoku-link card-link text-indigo-400 hover:text-white hover:bg-indigo-600/35 hover:font-bold hover:px-3 hover:py-1.5 hover:rounded-lg hover:border hover:border-indigo-500/50 flex items-center gap-1.5 transition-all whitespace-nowrap overflow-hidden text-ellipsis">
-                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="puzzles_link_sudoku12">Giant Hard Sudoku (12x12)</span>
+                                    <span class="text-xs shrink-0">🔹</span> <span class="truncate" data-i18n="puzzles_link_sudoku12">Sudoku Difficult (12x12)</span>
                                 </a>
                             </li>
                         </ul>
