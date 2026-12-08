@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GL-BE9300 Security Audit &amp; Hardening Guide</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #0f172a;
+      --code-bg: #0f172a;
+      --code-text: #f8fafc;
+      --callout-bg: #f1f5f9;
+      --callout-border: #3b82f6;
+      --warn-bg: #fef2f2;
+      --warn-border: #ef4444;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      color: var(--text);
+      background-color: var(--bg);
+      max-width: 820px;
+      margin: 2rem auto;
+      padding: 0 1.25rem;
+    }
+    header {
+      margin-bottom: 2rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 1rem;
+    }
+    h1 {
+      font-size: 1.85rem;
+      color: var(--accent);
+      margin-bottom: 0.4rem;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+      margin: 0;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    h2 {
+      font-size: 1.25rem;
+      color: var(--accent);
+      margin-top: 0;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    h3 {
+      font-size: 1.05rem;
+      color: var(--accent);
+      margin-top: 1.25rem;
+      margin-bottom: 0.4rem;
+    }
+    ol, ul {
+      padding-left: 1.4rem;
+    }
+    li {
+      margin-bottom: 0.5rem;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 0.9rem 1rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 0.9rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    p code, li code {
+      background: #e2e8f0;
+      padding: 0.15rem 0.35rem;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+    a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.85rem 1rem;
+      border-radius: 4px;
+      margin-top: 1rem;
+    }
+    .warning {
+      background: var(--warn-bg);
+      border-left: 4px solid var(--warn-border);
+      padding: 0.85rem 1rem;
+      border-radius: 4px;
+      margin-top: 1rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--callout-bg);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>GL-BE9300 Security Audit &amp; Hardening Guide</h1>
+    <p class="subtitle">Step-by-step instructions to check for unauthorized access, verify firewall lockdown, and configure encrypted DNS.</p>
+  </header>
+
+  <section>
+    <h2>Step 1: Check Running Processes &amp; System Binaries via SSH</h2>
+    <p>Run these checks <strong>before rebooting</strong> so temporary process traces aren't cleared. Avoid installing extra packages like LuCI during an audit.</p>
+    <ol>
+      <li>Open a terminal on a device connected to your router and connect over SSH:
+        <pre><code>ssh root@192.168.8.1</code></pre>
+      </li>
+      <li>Check for suspicious hidden processes running in <code>/tmp</code>:
+        <pre><code>ps | grep tmp</code></pre>
+        <ul>
+          <li><strong>Normal:</strong> <code>/usr/sbin/crond -f -c /tmp/gl_crontabs -l 10</code> and your own <code>grep tmp</code> command.</li>
+          <li><strong>Red flag:</strong> Hidden directories like <code>/tmp/.</code> (e.g., <code>crond -i /tmp/.</code>) or unfamiliar scripts.</li>
+        </ul>
+      </li>
+      <li>Verify that <code>/bin/netstat</code> has not been replaced before running it:
+        <pre><code>ls -la /bin/netstat</code></pre>
+        <ul>
+          <li><strong>Normal:</strong> Output shows a symlink pointing to BusyBox (<code>/bin/netstat -&gt; busybox</code>).</li>
+        </ul>
+      </li>
+    </ol>
+    <div class="warning">
+      <strong>If you spot tampered binaries or suspicious processes:</strong> Do not run <code>netstat</code>. Perform a full firmware reinstall without keeping settings, then rotate your admin, Wi-Fi, SSH, and VPN passwords.
+    </div>
+  </section>
+
+  <section>
+    <h2>Step 2: Inspect Active Network Connections</h2>
+    <p>Once you confirm <code>/bin/netstat</code> points to <code>busybox</code>, check for unauthorized outbound connections:</p>
+    <pre><code>netstat -tunap</code></pre>
+    <ul>
+      <li><strong>Normal <code>ESTABLISHED</code> connections:</strong> Should only match your own local LAN devices (e.g., your SSH session on port <code>22</code> or Web Admin Panel on port <code>80</code>).</li>
+      <li><strong>Normal <code>LISTEN</code> services:</strong> <code>nginx</code> (80/443), <code>dropbear</code> (22), <code>dnsmasq</code> (53/67), <code>chronyd</code> (123/323), <code>hostapd</code>/<code>wpa_supplicant</code>, <code>avahi-daemon</code> (5353), and <code>sms_manager</code> (bound to <code>127.0.0.1</code>).</li>
+      <li><strong>Red flag:</strong> Any <code>ESTABLISHED</code> connection to an unknown external IP address.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Step 3: Verify WAN Firewall Rules</h2>
+    <p>Confirm that unsolicited inbound internet traffic is blocked across all external ports:</p>
+    <pre><code>uci show firewall | grep -E "zone\[|rule\[|redirect\["</code></pre>
+    <ul>
+      <li><strong>WAN Zone (<code>firewall.@zone[1]</code>):</strong> Must show <code>input='DROP'</code> and <code>forward='REJECT'</code>.</li>
+      <li><strong>Guest &amp; IoT Zones:</strong> Should show <code>input='REJECT'</code>, <code>forward='REJECT'</code>, and rules blocking access to router admin ports (<code>80, 443, 8080, 8443</code>).</li>
+      <li><strong>Port Forwards:</strong> There should be no unexpected <code>redirect</code> entries exposing internal devices.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Step 4: Confirm UPnP Is Disabled</h2>
+    <p>Ensure connected devices cannot automatically open external firewall ports:</p>
+    <pre><code>uci show upnpd; ps | grep miniupnpd</code></pre>
+    <ul>
+      <li><strong>Safe state:</strong> <code>upnpd.config.enabled='0'</code> and no active <code>/usr/sbin/miniupnpd</code> process in the output.</li>
+      <li><strong>To disable via SSH (if enabled):</strong>
+        <pre><code>uci set upnpd.config.enabled='0'
+uci commit upnpd
+/etc/init.d/miniupnpd stop
+/etc/init.d/miniupnpd disable</code></pre>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Step 5: Verify Firmware &amp; Cloud Settings</h2>
+    <ol>
+      <li>Log in to the Web Admin Panel (<code>http://192.168.8.1</code>).</li>
+      <li>Go to <strong>APPLICATIONS &rarr; GoodCloud</strong> and verify it is toggled <strong>Off</strong> (unless actively needed).</li>
+      <li>Go to <strong>SYSTEM &rarr; Upgrade</strong> and confirm you are running patched firmware (<strong>4.10.2</strong>, <strong>4.11.1</strong>, or newer).</li>
+      <li>Go to <strong>SECURITY &rarr; Security Scan</strong> to double-check for any exposed WAN services.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Step 6: Configure Encrypted DNS &amp; Malware Filtering</h2>
+    <p>Switch away from unencrypted Manual DNS to encrypt DNS lookups and block malicious domains automatically. Navigate to <strong>NETWORK &rarr; DNS</strong> in the Web Admin Panel and apply these settings:</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Setting</th>
+          <th>Recommended Value</th>
+          <th>Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>DNS Rebinding Attack Protection</strong></td>
+          <td><code>ON</code></td>
+          <td>Prevents malicious websites from accessing local network IPs.</td>
+        </tr>
+        <tr>
+          <td><strong>Override DNS Settings of All Clients</strong></td>
+          <td><code>ON</code></td>
+          <td>Forces smart home/IoT devices to use your encrypted DNS.</td>
+        </tr>
+        <tr>
+          <td><strong>Allow Custom DNS to Override VPN DNS</strong></td>
+          <td><code>OFF</code></td>
+          <td>Prevents DNS leaks when a router VPN client is active.</td>
+        </tr>
+        <tr>
+          <td><strong>Mode</strong></td>
+          <td><code>Encrypted DNS</code></td>
+          <td>Encrypts outbound DNS traffic instead of sending plain text.</td>
+        </tr>
+        <tr>
+          <td><strong>DNS Provider</strong></td>
+          <td><code>Cloudflare</code></td>
+          <td>Fast, privacy-focused DNS resolution.</td>
+        </tr>
+        <tr>
+          <td><strong>Encryption Type</strong></td>
+          <td><code>DNS over TLS</code></td>
+          <td>Secures DNS queries over port 853.</td>
+        </tr>
+        <tr>
+          <td><strong>DNS Servers</strong></td>
+          <td><code>Security</code> (1.1.1.2)</td>
+          <td>Automatically blocks known malware and phishing domains.</td>
+        </tr>
+      </tbody>
+
+    </table>
+        <div class="callout">
+      <strong>Verify your setup:</strong>
+      <ol>
+        <li>Click <strong>Apply</strong> in the router Admin Panel.</li>
+        <li><strong>Toggle your device's Wi-Fi off and back on</strong> to flush its local DNS cache and pick up the new router DNS settings.</li>
+        <li>Visit <a href="https://1.1.1" target="_blank" rel="noopener">https://1.1.1</a> and confirm that both <strong>Connected to 1.1.1.1</strong> and <strong>Using DNS over TLS (DoT)</strong> display <strong>Yes</strong>.</li>
+        <li>Verify malware blocking works by visiting <a href="https://testcategory.com" target="_blank" rel="noopener">Cloudflare's Malware Test Page</a>&mdash;your browser should fail to load the page.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Step 7: Troubleshooting Encrypted DNS &amp; Malware Filtering</h2>
+    <p>If <code>https://testcategory.com</code> still loads or <code>1.1.1.1/help</code> shows <strong>No</strong> for DNS over TLS, a setting on your device or browser is bypassing the router's DNS filter.</p>
+
+    <h3>1. Disable Built-In Browser "Secure DNS" (DNS over HTTPS)</h3>
+    <p>Modern browsers often enable their own encrypted DNS by default, sending queries directly to unfiltered resolvers and bypassing your router:</p>
+    <ul>
+      <li><strong>Chrome / Edge / Brave:</strong> Go to <strong>Settings &rarr; Privacy and security &rarr; Security</strong> and toggle <strong>Use secure DNS</strong> <strong>Off</strong> so the browser relies on your router's encrypted DNS.</li>
+      <li><strong>Firefox:</strong> Go to <strong>Settings &rarr; Privacy &amp; Security</strong>, scroll to <strong>DNS over HTTPS</strong>, and select <strong>Off</strong>.</li>
+    </ul>
+
+    <h3>2. Flush Operating System DNS Caches</h3>
+    <p>If toggling Wi-Fi off and on didn't clear stale DNS entries, flush your OS resolver cache manually:</p>
+    <ul>
+      <li><strong>Windows (Command Prompt):</strong> <code>ipconfig /flushdns</code></li>
+      <li><strong>macOS (Terminal):</strong> <code>sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder</code></li>
+      <li><strong>Linux (Terminal):</strong> <code>sudo resolvectl flush-caches</code></li>
+    </ul>
+
+    <h3>3. Check IPv6 DNS Settings</h3>
+    <p>If your ISP provides IPv6 connectivity, your device may query your ISP's unencrypted IPv6 DNS servers instead of your router's IPv4 DoT filter:</p>
+    <ul>
+      <li>In the router's Web Admin Panel, go to <strong>NETWORK &rarr; IPv6</strong>. If you don't specifically require IPv6, toggle it <strong>Off</strong> and click <strong>Apply</strong> so all DNS traffic routes through your router's encrypted IPv4 resolver.</li>
+    </ul>
+
+    <h3>4. Test Filtering Directly on the Router</h3>
+    <p>Run a direct DNS query on the GL-BE9300 over SSH to confirm the router itself is blocking malware domains:</p>
+    <pre><code>nslookup https://testcategory.com 127.0.0.1</code></pre>
+    <ul>
+      <li><strong>Working properly:</strong> Returns <code>0.0.0.0</code> or <code>NXDOMAIN</code>.</li>
+      <li><strong>Not filtering:</strong> Returns public Cloudflare IP addresses (such as <code>104.18.4.35</code>), indicating you should re-apply the settings under <strong>NETWORK &rarr; DNS</strong>.</li>
+    </ul>
+  </section>
+
+</body>
+</html>
+

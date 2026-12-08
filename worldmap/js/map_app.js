@@ -5,9 +5,6 @@ let targetLat = 35.7796;
 let targetLon = -78.6382;
 let currentMarker = null;
 let currentActiveLayer = 'shadedRelief';
-let isDrawingAoi = false;
-let aoiStartLngLat = null;
-let currentAoiBounds = null;
 
 // US bounding box [west, south, east, north] for USGS-only tile endpoints
 const US_BOUNDS = [-179.9, 17.5, -64.5, 71.6];
@@ -118,10 +115,6 @@ const mapStyle = {
         'src-graticule': {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: [] }
-        },
-        'src-aoi': {
-            type: 'geojson',
-            data: { type: 'FeatureCollection', features: [] }
         }
     },
     layers: [
@@ -149,20 +142,6 @@ const mapStyle = {
             type: 'line',
             source: 'src-graticule',
             paint: { 'line-color': '#38bdf8', 'line-width': 1, 'line-opacity': 0.5, 'line-dasharray': [4, 4] }
-        },
-
-        // AOI Bounding Box
-        {
-            id: 'lyr-aoi-fill',
-            type: 'fill',
-            source: 'src-aoi',
-            paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.2 }
-        },
-        {
-            id: 'lyr-aoi-line',
-            type: 'line',
-            source: 'src-aoi',
-            paint: { 'line-color': '#d97706', 'line-width': 2, 'line-dasharray': [4, 3] }
         }
     ]
 };
@@ -182,7 +161,6 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-left');
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'imperial' }), 'bottom-left');
 
-
 let isCameraTransitioning = false;
 
 function safeFlyTo(opts) {
@@ -191,7 +169,6 @@ function safeFlyTo(opts) {
     map.once('moveend', () => { isCameraTransitioning = false; });
     map.flyTo({ essential: true, ...opts });
 }
-
 
 /*************************************************************************
  * 4. BASEMAP & OVERLAY CONTROLS
@@ -437,28 +414,41 @@ async function updateMapState(lat, lon, fullLabel, shortTitle = '', zoomLevel = 
 }
 
 map.on('click', (e) => {
-    // 1. Auto-collapse left panel if unpinned (runs on EVERY map click)
+    // 1. Let Draw mode, Wiki-Place, and Starlink handle their own clicks first
+    if (typeof isOpenDrawActive === 'function' && isOpenDrawActive()) return;
+    if (typeof isOpenWikiHit === 'function' && isOpenWikiHit(e.point)) return;
     if (map.getLayer('lyr-starlink-sats') && map.queryRenderedFeatures(e.point, { layers: ['lyr-starlink-sats'] }).length) return;
+
+    // 2. Auto-collapse left panel if unpinned
     if (!leftPanelPinned) {
         setLeftPanelCollapsed(true);
     }
 
-    // 2. Disable Inspected Map Point while airports or satellites are visible
+    // 3. Disable Inspected Map Point while airports, satellites, ocean currents, or Wiki-Place are visible
     const isLayerVisible = (id) =>
         map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
 
+    if (
+        isLayerVisible('lyr-of-airports') ||
+        isLayerVisible('lyr-opensatellites') ||
+        isLayerVisible('lyr-oc-lines') ||
+        isLayerVisible('lyr-openwiki-geojson') ||
+        isLayerVisible('lyr-openwiki-pmtiles')
+    ) {
+        return;
+    }
 
-if (isLayerVisible('lyr-of-airports') || isLayerVisible('lyr-opensatellites') || isLayerVisible('lyr-oc-lines')) {
-    return;
-}
-
-    if (e.defaultPrevented || e.originalEvent?._skipMapInspect || isDrawingAoi) return;
+    if (e.defaultPrevented || e.originalEvent?._skipMapInspect) return;
 
     const { lat, lng } = e.lngLat;
     updateMapState(lat, lng, `Point Inspection (${lat.toFixed(4)}, ${lng.toFixed(4)})`, 'Inspected Map Point', null);
 });
 
-
+// Live cursor coordinates in the top header bar
+map.on('mousemove', (e) => {
+    document.getElementById('track-lat').innerText = e.lngLat.lat.toFixed(4);
+    document.getElementById('track-lon').innerText = e.lngLat.lng.toFixed(4);
+});
 
 // Close inspection popup whenever the user pans or zooms
 map.on('movestart', (e) => {
@@ -573,122 +563,7 @@ function locateUserGPS() {
 }
 
 /*************************************************************************
- * 8. AREA OF INTEREST (AOI) BOUNDING BOX TOOL
- *************************************************************************/
-function startAoiDraw() {
-    isDrawingAoi = !isDrawingAoi;
-    const drawBtn = document.getElementById('btn-draw-aoi');
-    const mapEl = document.getElementById('map');
-
-    if (isDrawingAoi) {
-        map.dragPan.disable();
-        mapEl.classList.add('cursor-crosshair-map');
-        drawBtn.classList.replace('bg-amber-600', 'bg-rose-600');
-        drawBtn.innerHTML = `<i class="fa-solid fa-xmark"></i> Cancel`;
-        showStatus('Click and drag on the map to draw an Area of Interest (AOI) bounding box.');
-    } else {
-        stopAoiDrawMode();
-    }
-}
-
-function stopAoiDrawMode() {
-    isDrawingAoi = false;
-    aoiStartLngLat = null;
-    map.dragPan.enable();
-    document.getElementById('map').classList.remove('cursor-crosshair-map');
-    const drawBtn = document.getElementById('btn-draw-aoi');
-    drawBtn.classList.replace('bg-rose-600', 'bg-amber-600');
-    drawBtn.innerHTML = `<i class="fa-solid fa-crop-simple"></i> Draw Box`;
-}
-
-function updateAoiGeometry(w, s, e, n) {
-    currentAoiBounds = { w, s, e, n };
-    const poly = {
-        type: 'FeatureCollection',
-        features: [{
-            type: 'Feature',
-            geometry: {
-                type: 'Polygon',
-                coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]]
-            }
-        }]
-    };
-    const src = map.getSource('src-aoi');
-    if (src) src.setData(poly);
-
-    document.getElementById('aoi-n').innerText = n.toFixed(4) + '°';
-    document.getElementById('aoi-s').innerText = s.toFixed(4) + '°';
-    document.getElementById('aoi-e').innerText = e.toFixed(4) + '°';
-    document.getElementById('aoi-w').innerText = w.toFixed(4) + '°';
-
-    const R = 6371;
-    const areaKm2 = Math.abs(R * R * ((Math.abs(e - w) * Math.PI) / 180) * (Math.sin((n * Math.PI) / 180) - Math.sin((s * Math.PI) / 180)));
-    document.getElementById('aoi-area-badge').innerText = areaKm2 < 1
-        ? `${areaKm2.toFixed(2)} km²`
-        : `${Math.round(areaKm2).toLocaleString()} km²`;
-}
-
-map.on('mousedown', (e) => {
-    if (!isDrawingAoi) return;
-    aoiStartLngLat = e.lngLat;
-});
-
-map.on('mousemove', (e) => {
-    document.getElementById('track-lat').innerText = e.lngLat.lat.toFixed(4);
-    document.getElementById('track-lon').innerText = e.lngLat.lng.toFixed(4);
-
-    if (isDrawingAoi && aoiStartLngLat) {
-        const w = Math.min(aoiStartLngLat.lng, e.lngLat.lng);
-        const eLon = Math.max(aoiStartLngLat.lng, e.lngLat.lng);
-        const s = Math.min(aoiStartLngLat.lat, e.lngLat.lat);
-        const n = Math.max(aoiStartLngLat.lat, e.lngLat.lat);
-        updateAoiGeometry(w, s, eLon, n);
-    }
-});
-
-map.on('mouseup', () => {
-    if (isDrawingAoi && aoiStartLngLat) {
-        stopAoiDrawMode();
-        showStatus('Area of Interest (AOI) bounding box captured.');
-    }
-});
-
-function setAoiFromCurrentView() {
-    const b = map.getBounds();
-    const padLon = (b.getEast() - b.getWest()) * 0.15;
-    const padLat = (b.getNorth() - b.getSouth()) * 0.15;
-    updateAoiGeometry(b.getWest() + padLon, b.getSouth() + padLat, b.getEast() - padLon, b.getNorth() - padLat);
-    showStatus('AOI set from current map viewport.');
-}
-
-function clearAoiBox() {
-    currentAoiBounds = null;
-    const src = map.getSource('src-aoi');
-    if (src) src.setData({ type: 'FeatureCollection', features: [] });
-    ['aoi-n', 'aoi-s', 'aoi-e', 'aoi-w'].forEach(id => document.getElementById(id).innerText = '--');
-    document.getElementById('aoi-area-badge').innerText = 'No Box';
-}
-
-function copyAoiGeoJSON() {
-    const b = currentAoiBounds || {
-        w: map.getBounds().getWest(),
-        s: map.getBounds().getSouth(),
-        e: map.getBounds().getEast(),
-        n: map.getBounds().getNorth()
-    };
-    const w = Number(b.w.toFixed(5)), s = Number(b.s.toFixed(5)), e = Number(b.e.toFixed(5)), n = Number(b.n.toFixed(5));
-    const geojson = {
-        type: 'Feature',
-        properties: { source: 'National Map & Global GIS Explorer', bbox: [w, s, e, n] },
-        geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }
-    };
-    navigator.clipboard.writeText(JSON.stringify(geojson, null, 2)).then(() => {
-        showStatus('Copied AOI GeoJSON & Bounding Box to clipboard!');
-    });
-}
-
-/*************************************************************************
- * 9. UI TABS & STATUS HELPERS
+ * 8. UI TABS & STATUS HELPERS
  *************************************************************************/
 let leftPanelPinned = true;
 let leftPanelCollapsed = false;
@@ -727,31 +602,25 @@ document.addEventListener('mousemove', (e) => {
     }
 });
 
-
-
-
 function getLeftPanelEl() {
-    // Matches #left-panel, #sidebar, or the first <aside> element automatically
     return document.getElementById('left-panel') ||
            document.getElementById('sidebar') ||
            document.querySelector('aside');
 }
 
-
-
 function switchTab(tabName) {
-    ['overlays', 'tools'].forEach(t => {
-        const panel = document.getElementById('tab-panel-' + t);
-        const btn = document.getElementById('tab-btn-' + t);
-        const isActive = t === tabName;
-        if (panel) panel.classList.toggle('hidden', !isActive);
+    ['overlays', 'wiki', 'draw'].forEach((t) => {
+        const panel = document.getElementById(`tab-panel-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== tabName);
         if (btn) {
-            btn.classList.toggle('bg-white', isActive);
-            btn.classList.toggle('text-slate-900', isActive);
-            btn.classList.toggle('shadow-sm', isActive);
+            btn.classList.toggle('bg-white', t === tabName);
+            btn.classList.toggle('text-slate-900', t === tabName);
+            btn.classList.toggle('shadow-sm', t === tabName);
         }
     });
 }
+
 let statusTimeout = null;
 function showStatus(text, isError = false) {
     const box = document.getElementById('status-msg');
@@ -777,6 +646,4 @@ document.getElementById('location-input').addEventListener('keypress', (e) => {
 
 map.on('load', () => {
     switchLayer('shadedRelief');
-    // updateWorldTopoSubLayers();
-    // drawGraticule();
 });
