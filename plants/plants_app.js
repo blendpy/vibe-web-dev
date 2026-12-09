@@ -1371,7 +1371,7 @@ function getPlantInfographicPath(plant) {
     return plant.infographic.replace(/\.jpe?g$/i, '.webp');
   }
   const catKey = getCategoryFileKey(plant.category);
-  return `https://blendpy.github.io/bigdata/plants/sample/${catKey}/${plant.id}.webp`;
+  return `https://blendpy.github.io/vibe-web-dev/plants/sample/${catKey}/${plant.id}.webp`;
 }
 
 function getCategoryFileKey(catName) {

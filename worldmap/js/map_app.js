@@ -88,7 +88,7 @@ const mapStyle = {
         },
         'src-custom-dem': {
             type: 'raster',
-            tiles: [new URL('https://blendpy.github.io/vibe-web-dev/worldmap/dem_combined/', window.location.href).href + '{z}/{x}/{y}.webp'],
+            tiles: [new URL('https://blendpy.github.io/bigdata/worldmap/dem_combined/', window.location.href).href + '{z}/{x}/{y}.webp'],
             tileSize: 256, minzoom: 0, maxzoom: 8,
             attribution: 'Custom Pre-baked DEM (Hillshade + Colormap)'
         },

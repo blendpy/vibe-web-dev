@@ -21,7 +21,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_DIR = os.path.join(BASE_DIR, "databases")
 
 # Two directories above this script -> bigdata/plants/sample
-SAMPLE_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "bigdata", "plants", "sample"))
+SAMPLE_DIR = os.path.normpath("../../bigdata/plants/sample")
 
 print(f"[Path Check] SAMPLE_DIR = {SAMPLE_DIR} | Exists: {os.path.isdir(SAMPLE_DIR)}")
 
