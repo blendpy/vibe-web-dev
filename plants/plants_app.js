@@ -856,12 +856,12 @@ function generateSimpleThumbSvg(cat) {
 // =========================================================================
 function generatePlantCardHTML(plant, isPreview = false) {
   const catKey = getCategoryFileKey(plant.category);
-  const thumbPath = `sample/${catKey}/thumbnails/xx_${plant.id}.webp`;
+  const thumbPath = `https://blendpy.github.io/bigdata/plants/sample/${catKey}/thumbnails/xx_${plant.id}.webp`;
 
   let legacyFolder = null;
   if (plant.id.startsWith('moss-')) legacyFolder = 'moss';
   else if (plant.id.startsWith('tree-pawpaw')) legacyFolder = 'tree';
-  const legacyThumbPath = legacyFolder ? `sample/${legacyFolder}/thumbnails/xx_${plant.id}.webp` : '';
+  const legacyThumbPath = legacyFolder ? `https://blendpy.github.io/bigdata/plants/sample/${legacyFolder}/thumbnails/xx_${plant.id}.webp` : '';
 
   const rawHeightPart = plant.size ? plant.size.split('×')[0].trim() : '';
   const heightPart = formatSizeDisplay(rawHeightPart);
@@ -1371,7 +1371,7 @@ function getPlantInfographicPath(plant) {
     return plant.infographic.replace(/\.jpe?g$/i, '.webp');
   }
   const catKey = getCategoryFileKey(plant.category);
-  return `sample/${catKey}/${plant.id}.webp`;
+  return `https://blendpy.github.io/bigdata/plants/sample/${catKey}/${plant.id}.webp`;
 }
 
 function getCategoryFileKey(catName) {
@@ -2866,7 +2866,7 @@ function openInfographicModal(plantId) {
   syncLightboxEditModeUI();
 
   const catKey = getCategoryFileKey(plant.category);
-  const sampleImgPath = `sample/${catKey}/${plant.id}.webp`;
+  const sampleImgPath = `https://blendpy.github.io/bigdata/plants/sample/${catKey}/${plant.id}.webp`;
   const imgPath = getPlantInfographicPath(plant);
 
   const img = document.getElementById('lightbox-image');
@@ -2877,7 +2877,7 @@ function openInfographicModal(plantId) {
     img.style.display = 'block';
 
     img.onerror = function() {
-      if (img.src.includes(`sample/${catKey}/`)) {
+      if (img.src.includes(`https://blendpy.github.io/bigdata/plants/sample/${catKey}/`)) {
         img.onerror = function() {
           img.onerror = null;
           img.src = generateSvgDataUrl(plant);

@@ -417,6 +417,17 @@ function setOpenFlightsMode(mode, forceClear = false) {
     }
 }
 
+function openAirportWikipedia(code) {
+    const ap = window.OPENFLIGHTS_DATA?.airports?.[code];
+    if (!ap) return;
+    if (typeof window.openWikiForAirport !== 'function') {
+        showStatus('Wiki-Place module (openwiki.js) is not loaded.', true);
+        return;
+    }
+    const [lon, lat, name] = ap;
+    window.openWikiForAirport(name, lon, lat, code);
+}
+
 function filterOpenFlightsByAirport(rawCode, flyToAirport = true, keepDropdownFocus = false) {
     const code = (rawCode || '').trim().toUpperCase();
     if (!code) {
@@ -496,6 +507,10 @@ function filterOpenFlightsByAirport(rawCode, flyToAirport = true, keepDropdownFo
                         Top 10 Hubs
                     </button>
                 </div>
+                <button onclick="openAirportWikipedia('${code}')"
+                    class="mt-1.5 w-full py-1.5 px-2 bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold rounded flex items-center justify-center gap-1.5 transition-colors">
+                    <i class="fa-solid fa-book-atlas"></i> Wikipedia
+                </button>
             </div>
         `)
         .addTo(map);

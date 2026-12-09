@@ -3,7 +3,7 @@
  * Manages plant image categories, URL resolution, and dynamic dropdown insertion.
  */
 
-const PLANT_BASE_URL = "https://blendpy.github.io/vibe-web-dev/plants/sample/fruit/";
+const PLANT_BASE_URL = "https://blendpy.github.io/bigdata/plants/sample/fruit/";
 const PLANT_IMAGES = [
     "fruit-calamondin-orange.webp",
     "fruit-blackberry-arapaho.webp",

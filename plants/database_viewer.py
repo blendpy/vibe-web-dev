@@ -2,8 +2,8 @@
 """
 Botanical Infographic Resizer & Naming Tool
 Scans download directory for *.jpeg images, matches them to database plant IDs,
-omits already-existing images in sample/{category}/{id}.webp, and resamples
-assigned images to max 350x350 px saving directly as sample/{category}/{id}.webp.
+omits already-existing images in ../../bigdata/plants/sample/{category}/{id}.webp,
+and resamples assigned images saving directly as WebP.
 """
 
 import os
@@ -14,8 +14,16 @@ from collections import defaultdict
 import wx
 from PIL import Image
 
+# Directory where this script is located
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 # Directory where database files are stored
-DB_DIR = "databases"
+DB_DIR = os.path.join(BASE_DIR, "databases")
+
+# Two directories above this script -> bigdata/plants/sample
+SAMPLE_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "bigdata", "plants", "sample"))
+
+print(f"[Path Check] SAMPLE_DIR = {SAMPLE_DIR} | Exists: {os.path.isdir(SAMPLE_DIR)}")
 
 # Canonical category mapping with one JS database file per category inside databases/
 CATEGORY_MAP = sorted([
@@ -25,7 +33,7 @@ CATEGORY_MAP = sorted([
 ]) if os.path.exists(DB_DIR) else []
 
 DUPLICATES_CAT = "DUPLICATES"
-JPEG_OUTPUT_DIR = "jpeg_images"
+JPEG_OUTPUT_DIR = os.path.join(BASE_DIR, "jpeg_images")
 REQUIRED_PLANT_FIELDS = [
     "name", "botanical", "zone", "climates", "sun", "water",
     "size", "cost", "lifespan", "ornamental", "propagation", "notes",
@@ -160,7 +168,7 @@ class FindReplaceDialog(wx.Dialog):
         super().__init__(parent, title="JS Data File Find & Replace", size=(580, 560))
         self.parent = parent
 
-        initial_dir = os.path.abspath(DB_DIR) if os.path.exists(DB_DIR) else os.getcwd()
+        initial_dir = os.path.abspath(DB_DIR) if os.path.exists(DB_DIR) else BASE_DIR
         self.selected_dir = initial_dir
 
         self.init_ui()
@@ -307,7 +315,7 @@ class ImageNamerFrame(wx.Frame):
             size=(1200, 750)
         )
 
-        # Ensure output folder for renamed JPEGs exists in the current directory
+        # Ensure output folder for renamed JPEGs exists in the script directory
         os.makedirs(JPEG_OUTPUT_DIR, exist_ok=True)
 
         self.catalog = load_database_plants()
@@ -324,13 +332,17 @@ class ImageNamerFrame(wx.Frame):
         self.update_image_display()
 
     def _scan_download_images(self):
-        """Scans ~/Downloads for .jpeg images and matches filenames to plant IDs."""
+        """Scans ~/Downloads for .jpeg/.jpg/.webp images and matches filenames to plant IDs."""
         download_dir = os.path.expanduser("~/Downloads")
         if os.path.isdir(download_dir):
             self.image_files = sorted([
                 os.path.join(download_dir, f)
                 for f in os.listdir(download_dir)
-                if os.path.isfile(os.path.join(download_dir, f)) and (f.lower().endswith(".jpeg") or f.lower().endswith(".jpg") or f.lower().endswith(".webp") )
+                if os.path.isfile(os.path.join(download_dir, f)) and (
+                    f.lower().endswith(".jpeg")
+                    or f.lower().endswith(".jpg")
+                    or f.lower().endswith(".webp")
+                )
             ])
         else:
             self.image_files = []
@@ -357,6 +369,42 @@ class ImageNamerFrame(wx.Frame):
         elif self.current_img_idx >= len(self.image_files):
             self.current_img_idx = len(self.image_files) - 1
 
+    def _clear_image_display(self):
+        """Resets the preview area to a blank dark canvas."""
+        empty_bmp = wx.Bitmap(550, 450)
+        dc = wx.MemoryDC(empty_bmp)
+        dc.SetBackground(wx.Brush(wx.Colour(20, 20, 20)))
+        dc.Clear()
+        del dc
+        self.img_display.SetBitmap(empty_bmp)
+
+    def _show_existing_webp(self, cat_name, pid, pname):
+        """Displays the already-converted WebP image if it exists in SAMPLE_DIR. Returns True if shown."""
+        webp_path = os.path.join(SAMPLE_DIR, cat_name.lower(), f"{pid}.webp")
+        if not os.path.isfile(webp_path):
+            return False
+
+        try:
+            pil_img = Image.open(webp_path)
+            orig_w, orig_h = pil_img.size
+            pil_copy = pil_img.copy()
+            pil_copy.thumbnail((550, 450), Image.Resampling.LANCZOS)
+
+            wx_img = wx.Image(pil_copy.width, pil_copy.height)
+            wx_img.SetData(pil_copy.convert("RGB").tobytes())
+            self.img_display.SetBitmap(wx.Bitmap(wx_img))
+            self.file_name_lbl.SetLabel(f"WebP File: {webp_path} ({orig_w}×{orig_h})")
+        except Exception as e:
+            print(f"Failed to load WebP preview '{webp_path}': {e}")
+            return False
+
+        self.assigned_lbl.SetLabel(f"✔ Already converted to WebP: {webp_path}\n   ({pname})")
+        self.assigned_lbl.SetForegroundColour(wx.Colour(20, 120, 50))
+        self.dup_warning_lbl.SetLabel("")
+        self.assigned_info_panel.Layout()
+        return True
+
+    
     def init_ui(self):
         self.main_panel = wx.Panel(self)
         main_sizer = wx.BoxSizer(wx.VERTICAL)
@@ -441,7 +489,7 @@ class ImageNamerFrame(wx.Frame):
         col2_sizer.Add(self.id_title, 0, wx.ALL, 6)
 
         self.plants_listbox = wx.ListCtrl(
-            col2_panel, 
+            col2_panel,
             style=wx.LC_REPORT | wx.LC_NO_HEADER | wx.LC_SINGLE_SEL
         )
         self.plants_listbox.InsertColumn(0, "Plant", width=420)
@@ -558,7 +606,7 @@ class ImageNamerFrame(wx.Frame):
         """Helper to insert an item into ListCtrl and map string ID in plant_data_map."""
         idx = self.plants_listbox.InsertItem(self.plants_listbox.GetItemCount(), display_str)
         self.plant_data_map[idx] = pid
-        
+
         # Check if item has Thumbnail prefix/indicator
         if "Thumbnail:" in display_str or "Thumbnails:" in display_str:
             self.plants_listbox.SetItemTextColour(idx, wx.Colour(20, 140, 50))
@@ -581,7 +629,7 @@ class ImageNamerFrame(wx.Frame):
         Handles category changes in parent folder, embedded category names in the file, or both.
         Excludes all images starting with 'xx_'.
         """
-        sample_base = "sample"
+        sample_base = SAMPLE_DIR
         if not os.path.isdir(sample_base):
             wx.MessageBox(
                 f"Directory '{sample_base}' does not exist.",
@@ -741,7 +789,7 @@ class ImageNamerFrame(wx.Frame):
 
         if not proposed_fixes and not unmatched_orphans:
             wx.MessageBox(
-                "All WebP images in 'sample/' match their expected database location.\nNo orphaned files found!",
+                f"All WebP images in '{sample_base}' match their expected database location.\nNo orphaned files found!",
                 "Image Verification Complete",
                 wx.OK | wx.ICON_INFORMATION
             )
@@ -887,13 +935,14 @@ class ImageNamerFrame(wx.Frame):
             except Exception as e:
                 print(f"Error reading {file_path}: {e}")
 
+        export_path = os.path.join(BASE_DIR, "plant_list.txt")
         try:
-            with open("plant_list.txt", "w", encoding="utf-8") as out:
+            with open(export_path, "w", encoding="utf-8") as out:
                 out.write("\n".join(output_lines))
             extra_msg = f" (including '{selected_field}')" if append_field else ""
             self.status_lbl.SetLabel(f"📤 Exported {len(output_lines)} plants{extra_msg} to plant_list.txt")
             wx.MessageBox(
-                f"Successfully exported {len(output_lines)} plants{extra_msg} to 'plant_list.txt'.",
+                f"Successfully exported {len(output_lines)} plants{extra_msg} to '{export_path}'.",
                 "Export Complete",
                 wx.OK | wx.ICON_INFORMATION
             )
@@ -976,7 +1025,7 @@ class ImageNamerFrame(wx.Frame):
 
             shown_count = 0
             for display_str, pid in missing_entries:
-                target_path = os.path.join("sample", cat_folder, f"{pid}.webp")
+                target_path = os.path.join(SAMPLE_DIR, cat_folder, f"{pid}.webp")
                 if only_no_thumb and os.path.exists(target_path):
                     continue
                 self.add_plant_item(display_str, pid)
@@ -1012,7 +1061,7 @@ class ImageNamerFrame(wx.Frame):
             plant_entries = sorted(plant_entries, key=lambda x: (x[2].lower(), x[1].lower()))
 
         for pid, pname, subcat in plant_entries:
-            target_path = os.path.join("sample", cat_folder, f"{pid}.webp")
+            target_path = os.path.join(SAMPLE_DIR, cat_folder, f"{pid}.webp")
             display_prefix = f"[{subcat}] " if sort_by_subcat else ""
             if os.path.exists(target_path):
                 thumbnail_count += 1
@@ -1033,7 +1082,11 @@ class ImageNamerFrame(wx.Frame):
                 _, assigned_id, _ = self.assignments[cur_file]
                 for idx, pid_val in self.plant_data_map.items():
                     if pid_val == assigned_id:
-                        self.plants_listbox.SetItemState(idx, wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED, wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED)
+                        self.plants_listbox.SetItemState(
+                            idx,
+                            wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED,
+                            wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED
+                        )
                         self.plants_listbox.EnsureVisible(idx)
                         break
 
@@ -1045,13 +1098,13 @@ class ImageNamerFrame(wx.Frame):
         return duplicates
 
     def on_plant_selected(self, event):
-        """Assigns the selected plant ID to the current image (ignored in DUPLICATES or Missing views)."""
+        """Assigns the selected plant ID to the current image, or previews its existing WebP if no JPEG exists."""
         cat_sel = self.cat_listbox.GetSelection()
-        if cat_sel != wx.NOT_FOUND:
-            if self.cat_listbox.GetString(cat_sel) == DUPLICATES_CAT or self.chk_missing.GetValue():
-                return
+        if cat_sel == wx.NOT_FOUND:
+            return
 
-        if not self.image_files:
+        cat_name = self.cat_listbox.GetString(cat_sel)
+        if cat_name == DUPLICATES_CAT or self.chk_missing.GetValue():
             return
 
         sel = self.plants_listbox.GetFirstSelected()
@@ -1060,45 +1113,79 @@ class ImageNamerFrame(wx.Frame):
 
         pid = self.plant_data_map.get(sel, "")
         item_text = self.plants_listbox.GetItemText(sel)
-        if "]" in item_text:
+        if item_text.startswith("[") and "]" in item_text:
             item_text = item_text.split("]", 1)[1].strip()
         clean_text = item_text.removeprefix("Thumbnail: ").strip()
         pname = clean_text.split("  [")[0]
 
-        cat_name = self.cat_listbox.GetString(cat_sel)
+        # If no JPEG exists in Downloads (or the current JPEG file is missing), show the WebP instead
+        has_valid_jpeg = (
+            bool(self.image_files)
+            and os.path.isfile(self.image_files[self.current_img_idx])
+        )
+        if not has_valid_jpeg:
+            if self._show_existing_webp(cat_name, pid, pname):
+                self.status_lbl.SetLabel(f"Already converted to WebP: {pname} [{pid}]")
+            else:
+                self._clear_image_display()
+                self.file_name_lbl.SetLabel("File: None")
+                self.assigned_lbl.SetLabel(f"No JPEG in Downloads and no WebP found for {pname} [{pid}].")
+                self.assigned_lbl.SetForegroundColour(wx.Colour(180, 50, 50))
+                self.dup_warning_lbl.SetLabel("")
+                self.assigned_info_panel.Layout()
+            return
 
         cur_file = self.image_files[self.current_img_idx]
         self.assignments[cur_file] = (cat_name, pid, pname)
 
         self.update_assignment_ui()
-        dest_path = f"sample/{cat_name.lower()}/{pid}.webp"
+        dest_path = os.path.join(SAMPLE_DIR, cat_name.lower(), f"{pid}.webp")
         self.status_lbl.SetLabel(f"Assigned '{cur_file}' -> {dest_path} ({pname})")
-
-    def navigate_image(self, delta):
-        if not self.image_files or not self.col3_panel.IsShown():
-            return
-        new_idx = self.current_img_idx + delta
-        if 0 <= new_idx < len(self.image_files):
-            self.current_img_idx = new_idx
-            self.update_image_display()
 
     def update_image_display(self):
         if not self.image_files:
             self.img_counter_lbl.SetLabel("0 .jpeg images found")
+
+            # If a plant is selected in the list and already has a WebP, preview it
+            cat_sel = self.cat_listbox.GetSelection()
+            plant_sel = self.plants_listbox.GetFirstSelected()
+            if cat_sel != wx.NOT_FOUND and plant_sel != -1:
+                cat_name = self.cat_listbox.GetString(cat_sel)
+                if cat_name != DUPLICATES_CAT and not self.chk_missing.GetValue():
+                    pid = self.plant_data_map.get(plant_sel, "")
+                    item_text = self.plants_listbox.GetItemText(plant_sel)
+                    if item_text.startswith("[") and "]" in item_text:
+                        item_text = item_text.split("]", 1)[1].strip()
+                    pname = item_text.removeprefix("Thumbnail: ").strip().split("  [")[0]
+                    if self._show_existing_webp(cat_name, pid, pname):
+                        return
+
             self.file_name_lbl.SetLabel("File: None")
             self.assigned_lbl.SetLabel("No '.jpeg' images found in downloads directory.")
+            self.assigned_lbl.SetForegroundColour(wx.Colour(180, 50, 50))
             self.dup_warning_lbl.SetLabel("")
-            empty_bmp = wx.Bitmap(550, 450)
-            dc = wx.MemoryDC(empty_bmp)
-            dc.SetBackground(wx.Brush(wx.Colour(20, 20, 20)))
-            dc.Clear()
-            del dc
-            self.img_display.SetBitmap(empty_bmp)
+            self._clear_image_display()
+            self.assigned_info_panel.Layout()
             return
 
         cur_file = self.image_files[self.current_img_idx]
         total = len(self.image_files)
         self.img_counter_lbl.SetLabel(f"Image {self.current_img_idx + 1} of {total}")
+
+        # Fallback to existing WebP if the JPEG file no longer exists on disk
+        if not os.path.isfile(cur_file):
+            if cur_file in self.assignments:
+                cat_name, pid, pname = self.assignments[cur_file]
+                if self._show_existing_webp(cat_name, pid, pname):
+                    return
+            self.file_name_lbl.SetLabel(f"File missing: {cur_file}")
+            self.assigned_lbl.SetLabel("JPEG file not found on disk.")
+            self.assigned_lbl.SetForegroundColour(wx.Colour(180, 50, 50))
+            self.dup_warning_lbl.SetLabel("")
+            self._clear_image_display()
+            self.assigned_info_panel.Layout()
+            return
+
         self.file_name_lbl.SetLabel(f"File: {cur_file}")
 
         try:
@@ -1116,18 +1203,28 @@ class ImageNamerFrame(wx.Frame):
 
         self.update_assignment_ui()
 
+    def navigate_image(self, delta):
+        if not self.image_files or not self.col3_panel.IsShown():
+            return
+        new_idx = self.current_img_idx + delta
+        if 0 <= new_idx < len(self.image_files):
+            self.current_img_idx = new_idx
+            self.update_image_display()
+
+
+
     def update_assignment_ui(self):
         if not self.image_files:
             return
         cur_file = self.image_files[self.current_img_idx]
         if cur_file in self.assignments:
             cat_name, pid, pname = self.assignments[cur_file]
-            dest_path = f"sample/{cat_name.lower()}/{pid}.webp"
+            dest_path = os.path.join(SAMPLE_DIR, cat_name.lower(), f"{pid}.webp")
             self.assigned_lbl.SetLabel(f"✔ Assigned: {dest_path}\n   ({pname})")
             self.assigned_lbl.SetForegroundColour(wx.Colour(20, 120, 50))
 
             dup_files = self.get_duplicate_files(cur_file, pid)
-            target_disk_path = os.path.join("sample", cat_name.lower(), f"{pid}.webp")
+            target_disk_path = dest_path
 
             if dup_files:
                 dup_list_str = ", ".join(dup_files)
@@ -1154,7 +1251,11 @@ class ImageNamerFrame(wx.Frame):
 
                 for idx, pid_val in self.plant_data_map.items():
                     if pid_val == pid:
-                        self.plants_listbox.SetItemState(idx, wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED, wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED)
+                        self.plants_listbox.SetItemState(
+                            idx,
+                            wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED,
+                            wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED
+                        )
                         self.plants_listbox.EnsureVisible(idx)
                         break
         else:
@@ -1189,7 +1290,7 @@ class ImageNamerFrame(wx.Frame):
         errors = []
 
         for src_file, (cat_name, pid, pname) in list(self.assignments.items()):
-            dest_dir = os.path.join("sample", cat_name.lower())
+            dest_dir = os.path.join(SAMPLE_DIR, cat_name.lower())
             os.makedirs(dest_dir, exist_ok=True)
             dest_file = os.path.join(dest_dir, f"{pid}.webp")
 
@@ -1221,7 +1322,7 @@ class ImageNamerFrame(wx.Frame):
         else:
             wx.MessageBox(
                 f"Successfully saved {processed} WebP images and moved renamed originals!\n\n"
-                f"WebPs saved to: 'sample/[category]/[id].webp'\n"
+                f"WebPs saved to: '{SAMPLE_DIR}/[category]/[id].webp'\n"
                 f"JPEGs moved to: '{JPEG_OUTPUT_DIR}/[id].jpeg'",
                 "Save Complete",
                 wx.OK | wx.ICON_INFORMATION

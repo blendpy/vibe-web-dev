@@ -1,0 +1,1156 @@
+/*************************************************************************
+ * OPENWIKI — Wiki-Place Viewer (PMTiles + Lazy GeoParquet)
+ * - Zoom-progressive importance filtering via `inlink_count`
+ * - Color-coded category filtering via Wikidata `instance_of_qid`
+ * - Sidebar Wikipedia REST summaries with portrait-aware thumbnails
+ *************************************************************************/
+(function () {
+    const SRC_GEOJSON  = 'src-openwiki-geojson';
+    const SRC_PMTILES  = 'src-openwiki-pmtiles';
+    const SRC_SELECTED = 'src-openwiki-selected';
+
+    const LYR_GEOJSON  = 'lyr-openwiki-geojson';
+    const LYR_PMTILES  = 'lyr-openwiki-pmtiles';
+    const LYR_SELECTED = 'lyr-openwiki-selected';
+
+    const HIT_LAYERS = [LYR_GEOJSON, LYR_PMTILES];
+    const HIT_PAD = 8;
+
+    const DEFAULT_PMTILES_URL =
+        'https://pub-016504dd3a4d419a9c17a8939840935e.r2.dev/v2/wikipedia_geotagged.pmtiles';
+
+    // Wikidata P31 (instance_of_qid) buckets for category filtering & color coding
+    const CATEGORIES = {
+        mountain: {
+            label: 'Mountains',
+            color: '#a855f7',
+            qids: [
+                'Q8502',     // mountain
+                'Q46831',    // mountain range
+                'Q8072',     // volcano
+                'Q169358',   // stratovolcano
+                'Q54050',    // hill
+                'Q207326',   // mountain peak
+                'Q133056',   // mountain pass
+                'Q39816',    // valley
+                'Q35666',    // glacier
+                'Q150784'    // canyon
+            ]
+        },
+        park: {
+            label: 'Parks',
+            color: '#10b981',
+            qids: [
+                'Q46169',    // national park
+                'Q22698',    // park
+                'Q22746',    // urban park
+                'Q16023747', // state park of the United States
+                'Q473972',   // protected area
+                'Q167346',   // botanical garden
+                'Q1107656',  // garden
+                'Q43501',    // zoo
+                'Q23442',    // island
+                'Q4421'      // forest
+            ]
+        },
+        water: {
+            label: 'Water & Reserves',
+            color: '#0ea5e9',
+            qids: [
+                'Q4022',     // river
+                'Q179049',   // nature reserve
+                'Q23397',    // lake
+                'Q34038',    // waterfall
+                'Q131681'    // reservoir
+            ]
+        },
+        city: {
+            label: 'Cities',
+            color: '#991b1b',
+            qids: [
+                'Q515',      // city
+                'Q1549591',  // big city
+                'Q1093829',  // city in the United States
+                'Q5119',     // capital city
+                'Q1637706',  // city with millions of inhabitants
+                'Q3957',     // town
+                'Q532',      // village
+                'Q486972',   // human settlement
+                'Q15284',    // municipality
+                'Q200250'    // metropolis
+            ]
+        },
+        building: {
+            label: 'Buildings',
+            color: '#f43f5e',
+            qids: [
+                'Q41176',    // building
+                'Q11303',    // skyscraper
+                'Q23413',    // castle
+                'Q33506',    // museum
+                'Q16560',    // palace
+                'Q16970',    // church building
+                'Q2977',     // cathedral
+                'Q32815',    // mosque
+                'Q44539',    // temple
+                'Q12280',    // bridge
+                'Q12518',    // tower
+                'Q4989906',  // monument
+                'Q839954',   // archaeological site
+                'Q570116',   // tourist attraction
+                'Q483110',   // stadium
+                'Q3918',     // university
+                'Q1248784',  // airport
+                'Q55488'     // railway station
+            ]
+        },
+        other: {
+            label: 'Other',
+            color: '#f59e0b',
+            qids: []
+        }
+    };
+
+    const NAMED_CAT_KEYS = ['mountain', 'park', 'water', 'city', 'building'];
+
+    // Zoom -> minimum inlink_count tiers for progressive decluttering
+    const DENSITY_TIERS = {
+        major: [
+            [4, 2500],
+            [6, 1000],
+            [8, 350],
+            [10, 100],
+            [12, 25],
+            [99, 5]
+        ],
+        balanced: [
+            [3, 1500],
+            [5, 500],
+            [7, 150],
+            [9, 40],
+            [11, 10],
+            [99, 0]
+        ],
+        all: [
+            [99, 0]
+        ]
+    };
+
+    // Starter landmarks [title, lon, lat, instance_of_qid, approx_inlinks]
+    const DEMO_PLACES = [
+        ['Grand Canyon', -112.1129, 36.1069, 'Q150784', 2400],
+        ['Niagara Falls', -79.0742, 43.0828, 'Q34038', 2600],
+        ['Mount Rainier', -121.7603, 46.8523, 'Q8072', 1800],
+        ['Yosemite Valley', -119.5936, 37.7456, 'Q39816', 1600],
+        ['Yellowstone National Park', -110.5885, 44.4280, 'Q46169', 3000],
+        ['Glacier National Park (U.S.)', -113.7870, 48.7596, 'Q46169', 1500],
+        ['Great Smoky Mountains National Park', -83.5070, 35.6118, 'Q46169', 1500],
+        ['Raleigh, North Carolina', -78.6382, 35.7796, 'Q1093829', 4500],
+        ['Statue of Liberty', -74.0445, 40.6892, 'Q4989906', 3200],
+        ['Golden Gate Bridge', -122.4783, 37.8199, 'Q12280', 2900],
+        ['Banff National Park', -115.5708, 51.4968, 'Q46169', 1700],
+        ['Chichen Itza', -88.5678, 20.6843, 'Q839954', 1800],
+        ['Machu Picchu', -72.5450, -13.1631, 'Q839954', 2200],
+        ['Iguazu Falls', -54.4367, -25.6953, 'Q34038', 1600],
+        ['Torres del Paine National Park', -73.4068, -50.9423, 'Q46169', 1500],
+        ['Eiffel Tower', 2.2945, 48.8584, 'Q12518', 4200],
+        ['Colosseum', 12.4922, 41.8902, 'Q41176', 3500],
+        ['Stonehenge', -1.8262, 51.1789, 'Q839954', 2800],
+        ['Matterhorn', 7.6586, 45.9763, 'Q8502', 1700],
+        ['Acropolis of Athens', 23.7257, 37.9715, 'Q839954', 2400],
+        ['Alhambra', -3.5881, 37.1761, 'Q16560', 2100],
+        ['Geirangerfjord', 7.0941, 62.1048, 'Q23397', 1500],
+        ['Great Pyramid of Giza', 31.1342, 29.9792, 'Q4989906', 3100],
+        ['Serengeti National Park', 34.8333, -2.3333, 'Q46169', 1700],
+        ['Victoria Falls', 25.8572, -17.9243, 'Q34038', 1900],
+        ['Table Mountain', 18.4098, -33.9628, 'Q8502', 1600],
+        ['Petra', 35.4444, 30.3285, 'Q839954', 2200],
+        ['Taj Mahal', 78.0421, 27.1751, 'Q4989906', 3400],
+        ['Mount Everest', 86.9250, 27.9881, 'Q8502', 4100],
+        ['Angkor Wat', 103.8670, 13.4125, 'Q44539', 2300],
+        ['Mount Fuji', 138.7274, 35.3606, 'Q8072', 3100],
+        ['Great Wall of China', 116.5704, 40.4319, 'Q41176', 3000],
+        ['Sydney Opera House', 151.2153, -33.8568, 'Q41176', 3300],
+        ['Uluru', 131.0369, -25.3444, 'Q8502', 1900],
+        ['Milford Sound', 167.9274, -44.6716, 'Q23397', 1500],
+        ['Galápagos Islands', -90.9656, -0.9538, 'Q23442', 2800]
+    ];
+
+    const state = {
+        visible: false,
+        mode: 'demo',
+        density: 'balanced',
+        activeCats: {
+            mountain: true,
+            park: true,
+            water: true,
+            city: true,
+            building: true,
+            other: true
+        },
+        lastAppliedMinInlinks: null,
+        pmtilesProtocol: null,
+        pmtilesUrl: '',
+        pmtilesSourceLayer: '',
+        pmtilesLayers: [],
+        parquetSource: null,
+        hyparquetMod: null,
+        compressors: null,
+        summaryCache: new Map(),
+        activeReqId: 0,
+        mapEventsBound: false,
+        hovering: false
+    };
+
+    /*********************************************************************
+     * 1. HIT-TESTING HELPER (SHARED WITH map_app.js)
+     *********************************************************************/
+    function queryWikiAtPoint(point) {
+        if (!state.visible || typeof map === 'undefined' || !map) return [];
+        const activeLayers = HIT_LAYERS.filter(
+            (id) => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none'
+        );
+        if (!activeLayers.length) return [];
+        const bbox = [
+            [point.x - HIT_PAD, point.y - HIT_PAD],
+            [point.x + HIT_PAD, point.y + HIT_PAD]
+        ];
+        return map.queryRenderedFeatures(bbox, { layers: activeLayers });
+    }
+
+    window.isOpenWikiHit = function (point) {
+        return queryWikiAtPoint(point).length > 0;
+    };
+
+    /*********************************************************************
+     * 2. MAP STYLE & FILTER BUILDERS (ZOOM IMPORTANCE + CATEGORIES)
+     *********************************************************************/
+    function buildCategoryColorExpr() {
+        return [
+            'match',
+            ['coalesce', ['get', 'instance_of_qid'], ''],
+            CATEGORIES.mountain.qids, CATEGORIES.mountain.color,
+            CATEGORIES.park.qids,     CATEGORIES.park.color,
+            CATEGORIES.water.qids,    CATEGORIES.water.color,
+            CATEGORIES.city.qids,     CATEGORIES.city.color,
+            CATEGORIES.building.qids, CATEGORIES.building.color,
+            CATEGORIES.other.color
+        ];
+    }
+
+    function buildRadiusExpr(isPMTiles) {
+        return isPMTiles
+            ? [
+                'interpolate', ['linear'], ['zoom'],
+                2,  ['interpolate', ['linear'], ['coalesce', ['get', 'inlink_count'], 0], 0, 3.2, 3000, 6.5],
+                7,  ['interpolate', ['linear'], ['coalesce', ['get', 'inlink_count'], 0], 0, 4.5, 3000, 8.5],
+                13, ['interpolate', ['linear'], ['coalesce', ['get', 'inlink_count'], 0], 0, 6.0, 3000, 10.5]
+            ]
+            : [
+                'interpolate', ['linear'], ['zoom'],
+                2, 5,
+                8, 7.5,
+                14, 10
+            ];
+    }
+
+    function computeMinInlinksForZoom(zoom) {
+        const tiers = DENSITY_TIERS[state.density] || DENSITY_TIERS.balanced;
+        let baseMin = 0;
+        for (const [maxZoom, threshold] of tiers) {
+            if (zoom < maxZoom) {
+                baseMin = threshold;
+                break;
+            }
+        }
+        // Relax threshold when user narrows down to specific non-city categories (e.g. Mountains/Parks)
+        if (baseMin > 0 && !state.activeCats.city && !state.activeCats.other) {
+            baseMin = Math.round(baseMin * 0.35);
+        }
+        return baseMin;
+    }
+
+    function buildCategoryFilterExpr() {
+        const allChecked = Object.values(state.activeCats).every(Boolean);
+        if (allChecked) return null;
+
+        const anyChecked = Object.values(state.activeCats).some(Boolean);
+        if (!anyChecked) return ['==', ['get', 'instance_of_qid'], '__NONE__'];
+
+        const qidExpr = ['coalesce', ['get', 'instance_of_qid'], ''];
+
+        if (state.activeCats.other) {
+            // Show everything EXCEPT the unchecked named categories
+            const excludedQids = [];
+            for (const key of NAMED_CAT_KEYS) {
+                if (!state.activeCats[key]) excludedQids.push(...CATEGORIES[key].qids);
+            }
+            if (!excludedQids.length) return null;
+            return ['match', qidExpr, excludedQids, false, true];
+        } else {
+            // Show ONLY the checked named categories
+            const includedQids = [];
+            for (const key of NAMED_CAT_KEYS) {
+                if (state.activeCats[key]) includedQids.push(...CATEGORIES[key].qids);
+            }
+            if (!includedQids.length) return ['==', ['get', 'instance_of_qid'], '__NONE__'];
+            return ['match', qidExpr, includedQids, true, false];
+        }
+    }
+
+    function applyFilters(force = false) {
+        if (typeof map === 'undefined' || !map) return;
+
+        const zoom = map.getZoom();
+        const minInlinks = computeMinInlinksForZoom(zoom);
+
+        if (!force && minInlinks === state.lastAppliedMinInlinks) return;
+        state.lastAppliedMinInlinks = minInlinks;
+
+        const catFilter = buildCategoryFilterExpr();
+
+        // PMTiles filter: combine zoom-importance (inlink_count) + category filter
+        if (map.getLayer(LYR_PMTILES)) {
+            const clauses = [];
+            if (minInlinks > 0) {
+                clauses.push(['>=', ['coalesce', ['get', 'inlink_count'], 0], minInlinks]);
+            }
+            if (catFilter) clauses.push(catFilter);
+
+            const finalFilter = clauses.length === 0
+                ? null
+                : clauses.length === 1
+                    ? clauses[0]
+                    : ['all', ...clauses];
+
+            map.setFilter(LYR_PMTILES, finalFilter);
+        }
+
+        // Starter / GeoParquet layer: apply category filter (ignore zoom threshold on small starter set)
+        if (map.getLayer(LYR_GEOJSON)) {
+            const clauses = [];
+            if (state.mode === 'parquet' && minInlinks > 0) {
+                clauses.push(['>=', ['coalesce', ['get', 'inlink_count'], 0], minInlinks]);
+            }
+            if (catFilter) clauses.push(catFilter);
+
+            const finalFilter = clauses.length === 0
+                ? null
+                : clauses.length === 1
+                    ? clauses[0]
+                    : ['all', ...clauses];
+
+            map.setFilter(LYR_GEOJSON, finalFilter);
+        }
+
+        updateFilterHint(zoom, minInlinks);
+    }
+
+    function updateFilterHint(zoom, minInlinks) {
+        const el = document.getElementById('wiki-filter-hint');
+        if (!el) return;
+        if (state.mode === 'demo') {
+            el.textContent = 'Starter set · category colors active';
+        } else if (minInlinks > 0) {
+            el.textContent = `Zoom ${zoom.toFixed(1)} · showing places with ≥ ${minInlinks.toLocaleString()} links`;
+        } else {
+            el.textContent = `Zoom ${zoom.toFixed(1)} · showing all places in selected categories`;
+        }
+    }
+
+    /*********************************************************************
+     * 3. UI BUILDER (MOUNTS INTO #wiki-place-panel)
+     *********************************************************************/
+    function buildPanelUI() {
+        const container = document.getElementById('wiki-place-panel');
+        if (!container) return;
+
+        const catChipsHtml = Object.entries(CATEGORIES).map(([key, cfg]) => `
+            <label class="flex items-center gap-1 px-2 py-1 rounded-md bg-white border border-slate-200 hover:border-slate-300 text-[10px] font-semibold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" data-wiki-cat="${key}" checked class="w-3 h-3 accent-amber-600 rounded cursor-pointer" />
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${cfg.color}"></span>
+                <span>${cfg.label}</span>
+            </label>
+        `).join('');
+
+        container.innerHTML = `
+            <!-- Main Controls Card -->
+            <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-book-atlas text-amber-600 text-xs"></i>
+                        <span class="text-xs font-bold text-slate-800">Wiki-Place Layer</span>
+                        <span id="wiki-status-badge" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">Off</span>
+                    </div>
+                    <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                        <span>Show</span>
+                        <input type="checkbox" id="toggle-wiki-layer" class="w-4 h-4 accent-amber-600 rounded cursor-pointer" />
+                    </label>
+                </div>
+
+                <!-- Source Mode Selector -->
+                <div class="grid grid-cols-3 gap-1 bg-slate-200/70 p-0.5 rounded-lg text-[11px] font-semibold">
+                    <button type="button" id="wiki-mode-demo" class="py-1 rounded-md bg-white text-slate-900 shadow-sm transition-all">Starter</button>
+                    <button type="button" id="wiki-mode-pmtiles" class="py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all">PMTiles</button>
+                    <button type="button" id="wiki-mode-parquet" class="py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all">GeoParquet</button>
+                </div>
+
+                <!-- Zoom Density & Categories -->
+                <div class="space-y-2 pt-1.5 border-t border-slate-200">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Detail by Zoom</span>
+                        <select id="wiki-density-select"
+                            class="px-2 py-0.5 text-[11px] bg-white border border-slate-300 rounded-md focus:outline-none focus:border-amber-500">
+                            <option value="balanced" selected>Balanced (Auto)</option>
+                            <option value="major">Major Landmarks Only</option>
+                            <option value="all">Show All Points</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${catChipsHtml}
+                    </div>
+                    <div id="wiki-filter-hint" class="text-[10px] font-mono-code text-slate-500">
+                        Starter set · category colors active
+                    </div>
+                </div>
+
+                <!-- PMTiles Controls -->
+                <div id="wiki-cfg-pmtiles" class="hidden space-y-2 pt-1.5 border-t border-slate-200">
+                    <div class="flex gap-1.5">
+                        <input type="text" id="wiki-pmtiles-url"
+                            value="${DEFAULT_PMTILES_URL}"
+                            placeholder="https://.../wiki.pmtiles"
+                            class="flex-1 min-w-0 px-2 py-1 text-[11px] bg-white border border-slate-300 rounded-md focus:outline-none focus:border-amber-500" />
+                        <button type="button" id="wiki-pmtiles-load-url"
+                            class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold rounded-md shrink-0">Load</button>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="flex-1 text-center py-1 px-2 rounded-md bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                            <i class="fa-solid fa-folder-open text-amber-600 mr-1"></i>Open Local .pmtiles
+                            <input type="file" id="wiki-pmtiles-file" accept=".pmtiles" class="hidden" />
+                        </label>
+                        <select id="wiki-pmtiles-layer-sel" class="hidden max-w-[130px] px-1.5 py-1 text-[11px] bg-white border border-slate-300 rounded-md"></select>
+                    </div>
+                </div>
+
+                <!-- Lazy GeoParquet Controls -->
+                <div id="wiki-cfg-parquet" class="hidden space-y-2 pt-1.5 border-t border-slate-200">
+                    <div class="flex gap-1.5">
+                        <input type="text" id="wiki-parquet-url" placeholder="https://.../wiki.parquet"
+                            class="flex-1 min-w-0 px-2 py-1 text-[11px] bg-white border border-slate-300 rounded-md focus:outline-none focus:border-amber-500" />
+                        <button type="button" id="wiki-parquet-load-url"
+                            class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold rounded-md shrink-0">Query</button>
+                    </div>
+                    <label class="block text-center py-1 px-2 rounded-md bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                        <i class="fa-solid fa-file-arrow-up text-amber-600 mr-1"></i>Open Local .parquet (Lazy Load)
+                        <input type="file" id="wiki-parquet-file" accept=".parquet,.geoparquet" class="hidden" />
+                    </label>
+                    <div class="flex gap-1.5 items-center">
+                        <input type="text" id="wiki-parquet-filter" placeholder="Filter title keyword..."
+                            class="flex-1 min-w-0 px-2 py-1 text-[11px] bg-white border border-slate-300 rounded-md focus:outline-none focus:border-amber-500" />
+                        <label class="flex items-center gap-1 text-[10px] text-slate-600 shrink-0 cursor-pointer" title="Limit results to current map viewport">
+                            <input type="checkbox" id="wiki-parquet-viewport" checked class="accent-amber-600" />
+                            In View
+                        </label>
+                    </div>
+                    <button type="button" id="wiki-parquet-rerun" class="hidden w-full py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-semibold">
+                        <i class="fa-solid fa-arrows-rotate mr-1"></i>Re-query Loaded Parquet
+                    </button>
+                </div>
+
+                <div id="wiki-meta-line" class="text-[10px] text-slate-500">
+                    Click any marker on the map to read its Wikipedia summary below.
+                </div>
+            </div>
+
+            <!-- Wikipedia REST Summary Card (Rendered in Sidebar) -->
+            <div id="wiki-summary-card" class="p-3.5 rounded-xl border border-slate-200 bg-white shadow-sm space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Wikipedia Summary</span>
+                    <button type="button" id="wiki-clear-selection" class="hidden text-[10px] text-slate-400 hover:text-slate-700">Clear</button>
+                </div>
+                <div id="wiki-summary-body" class="text-xs text-slate-500 leading-relaxed">
+                    Turn on <b>Show</b> above and click a marker on the map to view its Wikipedia article summary here.
+                </div>
+            </div>
+        `;
+
+        bindUIEvents();
+    }
+
+    function bindUIEvents() {
+        document.getElementById('toggle-wiki-layer')?.addEventListener('change', (e) => {
+            setWikiVisible(e.target.checked);
+        });
+
+        ['demo', 'pmtiles', 'parquet'].forEach((m) => {
+            document.getElementById(`wiki-mode-${m}`)?.addEventListener('click', () => {
+                setSourceModeUI(m);
+                if (m === 'demo') {
+                    loadDemoData();
+                } else if (m === 'pmtiles') {
+                    const url = document.getElementById('wiki-pmtiles-url')?.value.trim();
+                    if (url && state.pmtilesUrl !== `pmtiles://${url}`) {
+                        loadPMTilesFromUrl(url);
+                    } else if (state.pmtilesUrl) {
+                        state.mode = 'pmtiles';
+                        setWikiVisible(true);
+                        applyFilters(true);
+                    }
+                }
+            });
+        });
+
+        document.getElementById('wiki-density-select')?.addEventListener('change', (e) => {
+            state.density = e.target.value;
+            applyFilters(true);
+        });
+
+        document.querySelectorAll('[data-wiki-cat]').forEach((cb) => {
+            cb.addEventListener('change', (e) => {
+                const key = e.target.dataset.wikiCat;
+                if (key in state.activeCats) {
+                    state.activeCats[key] = e.target.checked;
+                    applyFilters(true);
+                }
+            });
+        });
+
+        document.getElementById('wiki-pmtiles-load-url')?.addEventListener('click', () => {
+            const url = document.getElementById('wiki-pmtiles-url')?.value.trim();
+            if (url) loadPMTilesFromUrl(url);
+        });
+
+        document.getElementById('wiki-pmtiles-file')?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) loadPMTilesFromFile(file);
+        });
+
+        document.getElementById('wiki-pmtiles-layer-sel')?.addEventListener('change', (e) => {
+            if (e.target.value && state.pmtilesUrl) {
+                mountPMTilesLayer(state.pmtilesUrl, e.target.value);
+            }
+        });
+
+        document.getElementById('wiki-parquet-load-url')?.addEventListener('click', () => {
+            const url = document.getElementById('wiki-parquet-url')?.value.trim();
+            if (url) {
+                state.parquetSource = { type: 'url', value: url, name: url.split('/').pop() || 'remote.parquet' };
+                queryGeoParquet();
+            }
+        });
+
+        document.getElementById('wiki-parquet-file')?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+                state.parquetSource = { type: 'file', value: file, name: file.name };
+                queryGeoParquet();
+            }
+        });
+
+        document.getElementById('wiki-parquet-rerun')?.addEventListener('click', () => {
+            if (state.parquetSource) queryGeoParquet();
+        });
+
+        document.getElementById('wiki-parquet-filter')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && state.parquetSource) queryGeoParquet();
+        });
+
+        document.getElementById('wiki-clear-selection')?.addEventListener('click', clearSelection);
+    }
+
+    function setSourceModeUI(mode) {
+        ['demo', 'pmtiles', 'parquet'].forEach((m) => {
+            const btn = document.getElementById(`wiki-mode-${m}`);
+            if (!btn) return;
+            const active = m === mode;
+            btn.classList.toggle('bg-white', active);
+            btn.classList.toggle('text-slate-900', active);
+            btn.classList.toggle('shadow-sm', active);
+            btn.classList.toggle('text-slate-600', !active);
+        });
+        document.getElementById('wiki-cfg-pmtiles')?.classList.toggle('hidden', mode !== 'pmtiles');
+        document.getElementById('wiki-cfg-parquet')?.classList.toggle('hidden', mode !== 'parquet');
+    }
+
+    function setBadge(text, active = true) {
+        const badge = document.getElementById('wiki-status-badge');
+        if (!badge) return;
+        badge.textContent = text;
+        badge.className = active
+            ? 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800'
+            : 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 text-slate-600';
+    }
+
+    function setMetaLine(text) {
+        const el = document.getElementById('wiki-meta-line');
+        if (el) el.textContent = text;
+    }
+
+    /*********************************************************************
+     * 4. MAPLIBRE SOURCES, LAYERS & UNIFIED EVENTS
+     *********************************************************************/
+    function ensurePMTilesProtocol() {
+        if (state.pmtilesProtocol || typeof pmtiles === 'undefined') return;
+        state.pmtilesProtocol = new pmtiles.Protocol();
+        maplibregl.addProtocol('pmtiles', state.pmtilesProtocol.tile);
+    }
+
+    function bindMapEventsOnce() {
+        if (state.mapEventsBound || typeof map === 'undefined' || !map) return;
+        state.mapEventsBound = true;
+
+        map.on('zoomend', () => {
+            if (state.visible && state.mode !== 'demo') {
+                applyFilters(false);
+            }
+        });
+
+        map.on('mousemove', (e) => {
+            if (!state.visible || (typeof isOpenDrawActive === 'function' && isOpenDrawActive())) {
+                if (state.hovering) {
+                    state.hovering = false;
+                    map.getCanvas().style.cursor = '';
+                }
+                return;
+            }
+            const hit = queryWikiAtPoint(e.point).length > 0;
+            if (hit !== state.hovering) {
+                state.hovering = hit;
+                map.getCanvas().style.cursor = hit ? 'pointer' : '';
+            }
+        });
+
+        map.on('click', (e) => {
+            if (!state.visible) return;
+            if (typeof isOpenDrawActive === 'function' && isOpenDrawActive()) return;
+
+            const hits = queryWikiAtPoint(e.point);
+            if (!hits.length) return;
+
+            if (e.originalEvent) e.originalEvent._skipMapInspect = true;
+
+            // Pick the highest-inlink feature if multiple dots sit under the click box
+            hits.sort((a, b) => (Number(b.properties?.inlink_count) || 0) - (Number(a.properties?.inlink_count) || 0));
+            const feat = hits[0];
+            const props = feat.properties || {};
+            const title = extractWikiTitle(props);
+            if (!title) return;
+
+            const coords = feat.geometry?.type === 'Point'
+                ? feat.geometry.coordinates
+                : [e.lngLat.lng, e.lngLat.lat];
+
+            selectWikiFeature(title, coords, props.page_id);
+        });
+    }
+
+    function ensureBaseSourcesAndLayers() {
+        bindMapEventsOnce();
+
+        if (!map.getSource(SRC_SELECTED)) {
+            map.addSource(SRC_SELECTED, {
+                type: 'geojson',
+                data: { type: 'FeatureCollection', features: [] }
+            });
+        }
+        if (!map.getSource(SRC_GEOJSON)) {
+            map.addSource(SRC_GEOJSON, {
+                type: 'geojson',
+                data: buildDemoGeoJSON()
+            });
+        }
+
+        if (!map.getLayer(LYR_SELECTED)) {
+            map.addLayer({
+                id: LYR_SELECTED,
+                type: 'circle',
+                source: SRC_SELECTED,
+                layout: { visibility: 'none' },
+                paint: {
+                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 10, 8, 13, 14, 16],
+                    'circle-color': 'rgba(14, 165, 233, 0.28)',
+                    'circle-stroke-color': '#0ea5e9',
+                    'circle-stroke-width': 2.5
+                }
+            });
+        }
+
+        if (!map.getLayer(LYR_GEOJSON)) {
+            map.addLayer({
+                id: LYR_GEOJSON,
+                type: 'circle',
+                source: SRC_GEOJSON,
+                layout: {
+                    visibility: 'none',
+                    'circle-sort-key': ['coalesce', ['get', 'inlink_count'], 0]
+                },
+                paint: {
+                    'circle-radius': buildRadiusExpr(false),
+                    'circle-color': buildCategoryColorExpr(),
+                    'circle-stroke-color': '#ffffff',
+                    'circle-stroke-width': 1.5,
+                    'circle-opacity': 0.95
+                }
+            });
+        }
+    }
+
+    function setWikiVisible(visible) {
+        state.visible = !!visible;
+        const cb = document.getElementById('toggle-wiki-layer');
+        if (cb && cb.checked !== state.visible) cb.checked = state.visible;
+
+        ensureBaseSourcesAndLayers();
+
+        const showGeoJson = state.visible && (state.mode === 'demo' || state.mode === 'parquet');
+        const showPMTiles = state.visible && state.mode === 'pmtiles';
+
+        if (map.getLayer(LYR_GEOJSON)) {
+            map.setLayoutProperty(LYR_GEOJSON, 'visibility', showGeoJson ? 'visible' : 'none');
+        }
+        if (map.getLayer(LYR_PMTILES)) {
+            map.setLayoutProperty(LYR_PMTILES, 'visibility', showPMTiles ? 'visible' : 'none');
+        }
+        if (map.getLayer(LYR_SELECTED)) {
+            map.setLayoutProperty(LYR_SELECTED, 'visibility', state.visible ? 'visible' : 'none');
+        }
+
+        if (!state.visible) {
+            setBadge('Off', false);
+            if (state.hovering) {
+                state.hovering = false;
+                map.getCanvas().style.cursor = '';
+            }
+        } else {
+            setBadge(state.mode === 'demo' ? 'Starter' : state.mode === 'pmtiles' ? 'PMTiles' : 'GeoParquet', true);
+            applyFilters(true);
+        }
+    }
+
+    function buildDemoGeoJSON() {
+        return {
+            type: 'FeatureCollection',
+            features: DEMO_PLACES.map(([title, lon, lat, qid, inlinks]) => ({
+                type: 'Feature',
+                properties: { label: title, instance_of_qid: qid, inlink_count: inlinks },
+                geometry: { type: 'Point', coordinates: [lon, lat] }
+            }))
+        };
+    }
+
+    function loadDemoData() {
+        ensureBaseSourcesAndLayers();
+        state.mode = 'demo';
+        map.getSource(SRC_GEOJSON).setData(buildDemoGeoJSON());
+        setMetaLine(`Showing ${DEMO_PLACES.length} starter Wikipedia landmarks.`);
+        setWikiVisible(true);
+    }
+
+    /*********************************************************************
+     * 5. PMTILES LOADER (REMOTE URL OR LOCAL FILE)
+     *********************************************************************/
+    async function loadPMTilesArchive(archive, pmtilesUrl, label) {
+        ensurePMTilesProtocol();
+        ensureBaseSourcesAndLayers();
+
+        setMetaLine(`Inspecting ${label}...`);
+        const header = await archive.getHeader();
+        const metadata = await archive.getMetadata().catch(() => ({}));
+        const vectorLayers = (metadata?.vector_layers || []).map((l) => l.id).filter(Boolean);
+
+        const defaultLayer =
+            vectorLayers.find((id) => /wiki|place|point|article/i.test(id)) ||
+            vectorLayers[0] ||
+            'wikipedia';
+
+        state.pmtilesUrl = pmtilesUrl;
+        state.pmtilesLayers = vectorLayers;
+        state.mode = 'pmtiles';
+
+        const sel = document.getElementById('wiki-pmtiles-layer-sel');
+        if (sel) {
+            sel.innerHTML = '';
+            const opts = vectorLayers.length ? vectorLayers : [defaultLayer];
+            opts.forEach((id) => {
+                const o = document.createElement('option');
+                o.value = id;
+                o.textContent = id;
+                if (id === defaultLayer) o.selected = true;
+                sel.appendChild(o);
+            });
+            sel.classList.toggle('hidden', opts.length <= 1);
+        }
+
+        mountPMTilesLayer(pmtilesUrl, defaultLayer, header);
+        setMetaLine(`Loaded PMTiles (${label}) · layer "${defaultLayer}" · z${header.minZoom}–${header.maxZoom}`);
+        setWikiVisible(true);
+        applyFilters(true);
+
+        if (typeof header.minLon === 'number' && typeof header.maxLon === 'number') {
+            const spanLon = Math.abs(header.maxLon - header.minLon);
+            if (spanLon > 0 && spanLon < 300) {
+                map.fitBounds([[header.minLon, header.minLat], [header.maxLon, header.maxLat]], {
+                    padding: 40,
+                    maxZoom: 10
+                });
+            }
+        }
+    }
+
+    function mountPMTilesLayer(pmtilesUrl, sourceLayer, header) {
+        if (map.getLayer(LYR_PMTILES)) map.removeLayer(LYR_PMTILES);
+        if (map.getSource(SRC_PMTILES)) map.removeSource(SRC_PMTILES);
+
+        const srcDef = { type: 'vector', url: pmtilesUrl };
+        if (header) {
+            srcDef.minzoom = header.minZoom ?? 0;
+            srcDef.maxzoom = header.maxZoom ?? 14;
+        }
+        map.addSource(SRC_PMTILES, srcDef);
+
+        map.addLayer({
+            id: LYR_PMTILES,
+            type: 'circle',
+            source: SRC_PMTILES,
+            'source-layer': sourceLayer,
+            layout: {
+                visibility: state.visible ? 'visible' : 'none',
+                'circle-sort-key': ['coalesce', ['get', 'inlink_count'], 0]
+            },
+            paint: {
+                'circle-radius': buildRadiusExpr(true),
+                'circle-color': buildCategoryColorExpr(),
+                'circle-stroke-color': '#ffffff',
+                'circle-stroke-width': 1.25,
+                'circle-opacity': 0.92
+            }
+        });
+
+        state.pmtilesSourceLayer = sourceLayer;
+        applyFilters(true);
+    }
+
+    async function loadPMTilesFromUrl(url) {
+        try {
+            if (typeof pmtiles === 'undefined') {
+                throw new Error('pmtiles.js library is not loaded in index.html');
+            }
+            ensurePMTilesProtocol();
+            const archive = new pmtiles.PMTiles(url);
+            state.pmtilesProtocol.add(archive);
+            await loadPMTilesArchive(archive, `pmtiles://${url}`, url.split('/').pop() || 'remote.pmtiles');
+        } catch (err) {
+            setMetaLine(`PMTiles error: ${err.message}`);
+            if (typeof showStatus === 'function') showStatus(`Failed to load PMTiles: ${err.message}`, true);
+        }
+    }
+
+    async function loadPMTilesFromFile(file) {
+        try {
+            if (typeof pmtiles === 'undefined') {
+                throw new Error('pmtiles.js library is not loaded in index.html');
+            }
+            ensurePMTilesProtocol();
+            const archive = new pmtiles.PMTiles(new pmtiles.FileSource(file));
+            state.pmtilesProtocol.add(archive);
+            await loadPMTilesArchive(archive, `pmtiles://${archive.source.getKey()}`, file.name);
+        } catch (err) {
+            setMetaLine(`Local PMTiles error: ${err.message}`);
+            if (typeof showStatus === 'function') showStatus(`Failed to open .pmtiles: ${err.message}`, true);
+        }
+    }
+
+    /*********************************************************************
+     * 6. LAZY GEOPARQUET LOADER (DYNAMIC ESM IMPORT ON DEMAND)
+     *********************************************************************/
+    async function ensureHyparquet() {
+        if (state.hyparquetMod) return state.hyparquetMod;
+        setMetaLine('Loading hyparquet engine on demand...');
+        const [hp, comp] = await Promise.all([
+            import('https://cdn.jsdelivr.net/npm/hyparquet@1.34.2/+esm'),
+            import('https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.3/+esm').catch(() => null)
+        ]);
+        state.hyparquetMod = hp;
+        state.compressors = comp?.compressors || undefined;
+        return hp;
+    }
+
+    function parseWKBPoint(bytes) {
+        if (!bytes) return null;
+        const u8 = bytes instanceof Uint8Array
+            ? bytes
+            : ArrayBuffer.isView(bytes)
+                ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+                : bytes instanceof ArrayBuffer
+                    ? new Uint8Array(bytes)
+                    : null;
+        if (!u8 || u8.byteLength < 21) return null;
+
+        const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+        const le = dv.getUint8(0) === 1;
+        const rawType = dv.getUint32(1, le);
+        const hasSRID = (rawType & 0x20000000) !== 0;
+        const baseType = rawType & 0xFF;
+        if (baseType !== 1) return null;
+
+        const offset = hasSRID ? 9 : 5;
+        if (u8.byteLength < offset + 16) return null;
+        const lon = dv.getFloat64(offset, le);
+        const lat = dv.getFloat64(offset + 8, le);
+        if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+        return [lon, lat];
+    }
+
+    async function queryGeoParquet() {
+        if (!state.parquetSource) return;
+        try {
+            const hp = await ensureHyparquet();
+            ensureBaseSourcesAndLayers();
+
+            setMetaLine(`Reading schema from ${state.parquetSource.name}...`);
+            const asyncBuffer = state.parquetSource.type === 'url'
+                ? await hp.asyncBufferFromUrl({ url: state.parquetSource.value })
+                : {
+                    byteLength: state.parquetSource.value.size,
+                    slice: (start, end) => state.parquetSource.value.slice(start, end).arrayBuffer()
+                };
+
+            const meta = await hp.parquetMetadataAsync(asyncBuffer);
+            const allCols = (meta.schema || []).map((s) => s.name).filter(Boolean);
+            const findCol = (candidates) =>
+                allCols.find((c) => candidates.includes(c.toLowerCase()));
+
+            const titleCol   = findCol(['label', 'title', 'page_title', 'enwiki', 'name', 'wiki_title']);
+            const geomCol    = findCol(['geometry', 'geom', 'wkb_geometry']);
+            const latCol     = findCol(['lat', 'latitude', 'gt_lat', 'y']);
+            const lonCol     = findCol(['lon', 'lng', 'longitude', 'gt_lon', 'x']);
+            const qidCol     = findCol(['instance_of_qid']);
+            const inlinkCol  = findCol(['inlink_count', 'inlinks']);
+            const pageIdCol  = findCol(['page_id']);
+
+            const neededCols = [titleCol, geomCol, latCol, lonCol, qidCol, inlinkCol, pageIdCol].filter(Boolean);
+            if (!titleCol || (!geomCol && (!latCol || !lonCol))) {
+                throw new Error('Could not detect title and geometry/lat-lon columns in Parquet.');
+            }
+
+            const filterText = (document.getElementById('wiki-parquet-filter')?.value || '').trim().toLowerCase();
+            const useViewport = !!document.getElementById('wiki-parquet-viewport')?.checked;
+            const bounds = useViewport ? map.getBounds() : null;
+
+            const MAX_POINTS = 5000;
+            const CHUNK_SIZE = 25000;
+            const totalRows = Number(meta.num_rows || 0);
+            const features = [];
+
+            for (let rowStart = 0; rowStart < totalRows && features.length < MAX_POINTS; rowStart += CHUNK_SIZE) {
+                const rowEnd = Math.min(totalRows, rowStart + CHUNK_SIZE);
+                setMetaLine(`Scanning ${state.parquetSource.name}: ${rowEnd.toLocaleString()} / ${totalRows.toLocaleString()} rows (${features.length} matches)...`);
+
+                const rows = await hp.parquetReadObjects({
+                    file: asyncBuffer,
+                    columns: neededCols,
+                    rowStart,
+                    rowEnd,
+                    compressors: state.compressors
+                });
+
+                for (const row of rows) {
+                    const title = String(row[titleCol] ?? '').trim();
+                    if (!title) continue;
+                    if (filterText && !title.toLowerCase().includes(filterText)) continue;
+
+                    let coords = null;
+                    if (geomCol && row[geomCol]) {
+                        coords = parseWKBPoint(row[geomCol]);
+                    } else if (latCol && lonCol) {
+                        const lat = Number(row[latCol]);
+                        const lon = Number(row[lonCol]);
+                        if (Number.isFinite(lat) && Number.isFinite(lon)) coords = [lon, lat];
+                    }
+                    if (!coords) continue;
+
+                    const [lon, lat] = coords;
+                    if (bounds && (lon < bounds.getWest() || lon > bounds.getEast() || lat < bounds.getSouth() || lat > bounds.getNorth())) {
+                        continue;
+                    }
+
+                    features.push({
+                        type: 'Feature',
+                        properties: {
+                            label: title,
+                            instance_of_qid: qidCol ? String(row[qidCol] ?? '') : '',
+                            inlink_count: inlinkCol ? Number(row[inlinkCol] || 0) : 0,
+                            page_id: pageIdCol ? row[pageIdCol] : undefined
+                        },
+                        geometry: { type: 'Point', coordinates: [lon, lat] }
+                    });
+                    if (features.length >= MAX_POINTS) break;
+                }
+            }
+
+            state.mode = 'parquet';
+            map.getSource(SRC_GEOJSON).setData({ type: 'FeatureCollection', features });
+            document.getElementById('wiki-parquet-rerun')?.classList.remove('hidden');
+            setMetaLine(`Loaded ${features.length.toLocaleString()} place(s) from ${state.parquetSource.name}.`);
+            setWikiVisible(true);
+            applyFilters(true);
+        } catch (err) {
+            setMetaLine(`GeoParquet error: ${err.message}`);
+            if (typeof showStatus === 'function') showStatus(`GeoParquet failed: ${err.message}`, true);
+        }
+    }
+
+    /*********************************************************************
+     * 7. SIDEBAR WIKIPEDIA REST SUMMARY + PORTRAIT-AWARE THUMBNAIL
+     *********************************************************************/
+    function extractWikiTitle(props) {
+        const direct = props.label || props.title || props.page_title || props.enwiki || props.wiki_title || props.name;
+        if (direct) return String(direct).replace(/_/g, ' ').trim();
+        const url = props.url || props.wikipedia || '';
+        const match = String(url).match(/\/wiki\/([^?#]+)/i);
+        return match ? decodeURIComponent(match[1]).replace(/_/g, ' ') : '';
+    }
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function clearSelection() {
+        if (map.getSource(SRC_SELECTED)) {
+            map.getSource(SRC_SELECTED).setData({ type: 'FeatureCollection', features: [] });
+        }
+        document.getElementById('wiki-clear-selection')?.classList.add('hidden');
+        const body = document.getElementById('wiki-summary-body');
+        if (body) {
+            body.innerHTML = 'Click a marker on the map to view its Wikipedia article summary here.';
+        }
+    }
+
+    async function selectWikiFeature(title, coords, pageId) {
+        if (!title) return;
+
+        if (typeof setLeftPanelCollapsed === 'function') setLeftPanelCollapsed(false);
+        if (typeof switchTab === 'function') switchTab('wiki');
+
+        if (coords && map.getSource(SRC_SELECTED)) {
+            map.getSource(SRC_SELECTED).setData({
+                type: 'FeatureCollection',
+                features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: { label: title } }]
+            });
+        }
+
+        const card = document.getElementById('wiki-summary-card');
+        const body = document.getElementById('wiki-summary-body');
+        const clearBtn = document.getElementById('wiki-clear-selection');
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (!body) return;
+
+        const reqId = ++state.activeReqId;
+        const slug = title.replace(/ /g, '_');
+        const fallbackUrl = pageId
+            ? `https://en.wikipedia.org/?curid=${encodeURIComponent(pageId)}`
+            : `https://en.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
+
+        if (state.summaryCache.has(slug)) {
+            renderSummaryCard(body, state.summaryCache.get(slug), fallbackUrl);
+            return;
+        }
+
+        body.innerHTML = `
+            <div class="font-bold text-slate-900 text-sm">${escapeHtml(title)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">
+                <i class="fa-solid fa-spinner fa-spin mr-1"></i>Loading Wikipedia summary...
+            </div>
+        `;
+
+        try {
+            const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (reqId !== state.activeReqId) return;
+            state.summaryCache.set(slug, data);
+            renderSummaryCard(body, data, fallbackUrl);
+        } catch {
+            if (reqId !== state.activeReqId) return;
+            body.innerHTML = `
+                <div class="font-bold text-slate-900 text-sm">${escapeHtml(title)}</div>
+                <p class="text-xs text-slate-500 mt-1">Could not fetch summary right now.</p>
+                <a href="${escapeHtml(fallbackUrl)}" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-sky-600 hover:underline">
+                    Open on Wikipedia <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+            `;
+        }
+    }
+
+    function renderSummaryCard(container, data, fallbackUrl) {
+        const displayTitle = data.title || 'Wikipedia Article';
+        const extract = data.extract || 'No summary text available for this article.';
+        const pageUrl = data.content_urls?.desktop?.page || fallbackUrl;
+        const thumbUrl = data.thumbnail?.source || '';
+        const fullImgUrl = data.originalimage?.source || thumbUrl;
+
+        const isPortrait =
+            data.thumbnail?.height && data.thumbnail?.width &&
+            data.thumbnail.height > data.thumbnail.width * 1.15;
+
+        const imgClass = isPortrait
+            ? 'mx-auto max-h-56 w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]'
+            : 'w-full max-h-44 object-cover transition-transform duration-200 group-hover:scale-[1.02]';
+
+        const thumbHtml = thumbUrl ? `
+            <a href="${escapeHtml(fullImgUrl)}" target="_blank" rel="noopener noreferrer"
+                title="Click to open full-size image"
+                class="wiki-thumb-wrap group relative block overflow-hidden rounded-lg border border-slate-200 ${isPortrait ? 'bg-slate-900/95 p-1' : 'bg-slate-100'}">
+                <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(displayTitle)}" loading="lazy"
+                    onerror="this.closest('.wiki-thumb-wrap')?.remove()"
+                    class="${imgClass}" />
+                <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                    <i class="fa-solid fa-up-right-from-square mr-1"></i>Full size
+                </span>
+            </a>
+        ` : '';
+
+        container.innerHTML = `
+            <div class="space-y-2">
+                ${thumbHtml}
+                <a href="${escapeHtml(pageUrl)}" target="_blank" rel="noopener noreferrer"
+                    class="block font-bold text-sm text-slate-900 hover:text-sky-600 transition-colors leading-snug">
+                    ${escapeHtml(displayTitle)}
+                </a>
+                <p class="text-xs text-slate-600 leading-relaxed select-text">${escapeHtml(extract)}</p>
+                <div class="pt-1">
+                    <a href="${escapeHtml(pageUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline">
+                        Read full article on Wikipedia
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </a>
+                </div>
+            </div>
+        `;
+    }
+
+    /*********************************************************************
+     * 8. INITIALIZATION
+     *********************************************************************/
+    function init() {
+        buildPanelUI();
+        if (typeof map !== 'undefined' && map) {
+            if (map.loaded()) {
+                ensureBaseSourcesAndLayers();
+            } else {
+                map.once('load', ensureBaseSourcesAndLayers);
+            }
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();

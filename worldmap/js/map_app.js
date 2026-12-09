@@ -88,7 +88,7 @@ const mapStyle = {
         },
         'src-custom-dem': {
             type: 'raster',
-            tiles: [new URL('./dem_combined/', window.location.href).href + '{z}/{x}/{y}.webp'],
+            tiles: [new URL('https://blendpy.github.io/vibe-web-dev/worldmap/dem_combined/', window.location.href).href + '{z}/{x}/{y}.webp'],
             tileSize: 256, minzoom: 0, maxzoom: 8,
             attribution: 'Custom Pre-baked DEM (Hillshade + Colormap)'
         },
@@ -432,8 +432,7 @@ map.on('click', (e) => {
         isLayerVisible('lyr-of-airports') ||
         isLayerVisible('lyr-opensatellites') ||
         isLayerVisible('lyr-oc-lines') ||
-        isLayerVisible('lyr-openwiki-geojson') ||
-        isLayerVisible('lyr-openwiki-pmtiles')
+        (typeof isOpenWikiVisible === 'function' && isOpenWikiVisible()) 
     ) {
         return;
     }
