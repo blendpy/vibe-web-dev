@@ -3,7 +3,8 @@
  * - 11 toggleable categories (Building & Other default OFF; Airports hidden)
  * - Emoji Markers toggle checkbox (offline canvas sprites)
  * - Name-Keyword Rescue toggle checkbox + live rescued count report
- * - Direct PMTiles closest-airport lookup for OpenFlights popup button
+ * - Embedded airport wikiSlug lookup + non-stop flights display & fallback
+ * - Shared Wikipedia Summary / Elevation switcher across all 3 tabs
  * - Uncropped thumbnails + automatic B&W / graphic photo replacement
  *************************************************************************/
 (function () {
@@ -345,6 +346,7 @@
         mapEventsBound: false,
         emojiIconsReady: false,
         hovering: false,
+        autoScrollSummary: true,
         rescueReportTimer: null
     };
 
@@ -366,6 +368,70 @@
             [point.x + HIT_PAD, point.y + HIT_PAD]
         ];
         return map.queryRenderedFeatures(bbox, { layers: activeLayers });
+    }
+
+    window.setInspectorMode = function (mode) {
+        const elevCard = document.getElementById('elevation-inspector-card');
+        const wikiCard = document.getElementById('wiki-summary-card');
+        if (!elevCard || !wikiCard) return;
+
+        const showWiki = mode === 'wiki';
+        elevCard.classList.toggle('hidden', showWiki);
+        wikiCard.classList.toggle('hidden', !showWiki);
+    };
+
+    function scrollSummaryIntoView(behavior = 'smooth') {
+        const card = document.getElementById('merged-inspector-card') || document.getElementById('wiki-summary-card');
+        if (!card || card.classList.contains('hidden')) return;
+
+        const scroller = card.closest('.overflow-y-auto');
+        if (!scroller) {
+            card.scrollIntoView({ behavior, block: 'nearest' });
+            return;
+        }
+
+        requestAnimationFrame(() => {
+            const scrollerRect = scroller.getBoundingClientRect();
+            const cardRect = card.getBoundingClientRect();
+            const pad = 12;
+
+            const cardTop = cardRect.top - scrollerRect.top + scroller.scrollTop;
+            const cardBottom = cardTop + cardRect.height;
+            const viewHeight = scroller.clientHeight;
+
+            let targetTop;
+            if (cardRect.height + pad * 2 <= viewHeight) {
+                // Entire panel fits: scroll just enough so both top and bottom are visible
+                if (cardBottom + pad > scroller.scrollTop + viewHeight) {
+                    targetTop = cardBottom + pad - viewHeight;
+                } else if (cardTop - pad < scroller.scrollTop) {
+                    targetTop = cardTop - pad;
+                } else {
+                    return; // Already completely visible
+                }
+            } else {
+                // Panel is taller than the sidebar viewport: align the top cleanly
+                targetTop = cardTop - pad;
+            }
+
+            scroller.scrollTo({
+                top: Math.max(0, targetTop),
+                behavior
+            });
+        });
+    }
+
+    function revealSummaryCard(shouldReveal = true) {
+        window.setInspectorMode('wiki');
+        state.autoScrollSummary = !!shouldReveal;
+        if (!shouldReveal) return;
+        if (typeof setLeftPanelCollapsed === 'function') setLeftPanelCollapsed(false);
+
+        const card = document.getElementById('wiki-summary-card');
+        if (card && card.closest('#tab-panel-wiki') && typeof switchTab === 'function') {
+            switchTab('wiki');
+        }
+        scrollSummaryIntoView('smooth');
     }
 
     window.isOpenWikiHit = function (point) {
@@ -534,7 +600,6 @@
             canvas.height = size;
             const ctx = canvas.getContext('2d');
 
-            // Crisp white circular badge with category-colored border
             ctx.beginPath();
             ctx.arc(size / 2, size / 2, 20, 0, Math.PI * 2);
             ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
@@ -667,7 +732,7 @@
     }
 
     /*********************************************************************
-     * 3. UI BUILDER (MOUNTS INTO #wiki-place-panel)
+     * 3. UI BUILDER (MOUNTS CONTROLS INTO #wiki-place-panel)
      *********************************************************************/
     function buildPanelUI() {
         const container = document.getElementById('wiki-place-panel');
@@ -684,6 +749,21 @@
                 </label>
             `;
         }).join('');
+
+        // Reuse the shared #wiki-summary-card in index.html if present; fall back otherwise
+        const hasSharedSummary = !!document.getElementById('wiki-summary-card');
+        const fallbackSummaryHtml = hasSharedSummary ? '' : `
+            <!-- Fallback Wikipedia REST Summary Card -->
+            <div id="wiki-summary-card" class="p-3.5 rounded-xl border border-slate-200 bg-white shadow-sm space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Wikipedia Summary</span>
+                    <button type="button" id="wiki-clear-selection" class="hidden text-[10px] text-slate-400 hover:text-slate-700 cursor-pointer">Clear</button>
+                </div>
+                <div id="wiki-summary-body" class="text-xs text-slate-500 leading-relaxed">
+                    Click an airport or Wiki-Place marker on the map to view its Wikipedia summary here.
+                </div>
+            </div>
+        `;
 
         container.innerHTML = `
             <!-- Main Controls Card -->
@@ -799,17 +879,7 @@
                     Click any marker on the map to read its Wikipedia summary below.
                 </div>
             </div>
-
-            <!-- Wikipedia REST Summary Card (Rendered in Sidebar) -->
-            <div id="wiki-summary-card" class="p-3.5 rounded-xl border border-slate-200 bg-white shadow-sm space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Wikipedia Summary</span>
-                    <button type="button" id="wiki-clear-selection" class="hidden text-[10px] text-slate-400 hover:text-slate-700">Clear</button>
-                </div>
-                <div id="wiki-summary-body" class="text-xs text-slate-500 leading-relaxed">
-                    Turn on <b>Show</b> above and click a marker on the map to view its Wikipedia article summary here.
-                </div>
-            </div>
+            ${fallbackSummaryHtml}
         `;
 
         bindUIEvents();
@@ -1283,7 +1353,7 @@
     }
 
     /*********************************************************************
-     * 6. CLOSEST AIRPORT LOOKUP DIRECTLY FROM WIKI PMTILES (EVEN WHEN HIDDEN)
+     * 6. AIRPORT LOOKUP (EMBEDDED SLUG FIRST, PMTILES/GEOSEARCH FALLBACK)
      *********************************************************************/
     function haversineKm(lon1, lat1, lon2, lat2) {
         const toRad = (d) => (d * Math.PI) / 180;
@@ -1358,7 +1428,6 @@
         const z = header.maxZoom ?? 12;
         const { x, y, n } = lonLatToTile(lon, lat, z);
 
-        // Helper to scan a single tile (tx, ty, z) for airport features
         const scanTile = async (tx, ty) => {
             const res = await archive.getZxy(z, tx, ty);
             if (!res || !res.data) return [];
@@ -1399,7 +1468,6 @@
 
         let candidates = await scanTile(x, y);
 
-        // If no airport within 12 km in the center tile (e.g. near a tile edge), scan the 8 neighbors
         const hasCloseHit = candidates.some((c) => c.distKm <= 12);
         if (!hasCloseHit) {
             const neighborJobs = [];
@@ -1417,7 +1485,6 @@
 
         if (!candidates.length) return null;
 
-        // Rank by distance (with tiny tie-breaker if airport name tokens match within 5 km)
         const nameTokens = new Set(
             `${airportName} ${iata}`.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3)
         );
@@ -1460,69 +1527,243 @@
         }
     }
 
-    /**
-     * Public hook for openflights.js airport popup button:
-     *   openWikiForAirport(airport.name, airport.lon, airport.lat, airport.iata)
-     */
-    window.openWikiForAirport = async function (airportName, lon, lat, iata = '') {
-        if (typeof setLeftPanelCollapsed === 'function') setLeftPanelCollapsed(false);
-        if (typeof switchTab === 'function') switchTab('wiki');
-
-        const body = document.getElementById('wiki-summary-body');
-        if (body) {
-            body.innerHTML = `
-                <div class="font-bold text-slate-900 text-sm">${escapeHtml(airportName || iata || 'Airport')}</div>
-                <div class="text-[11px] text-slate-400 mt-1">
-                    <i class="fa-solid fa-spinner fa-spin mr-1"></i>Finding closest airport in Wiki PMTiles...
-                </div>
-            `;
+    function resolveEmbeddedAirportTitle(wikiSlug, iata) {
+        let raw = typeof wikiSlug === 'string' ? wikiSlug.trim() : '';
+        if (!raw && iata && typeof window !== 'undefined' && window.OPENFLIGHTS_DATA?.airports) {
+            const code = String(iata).trim().toUpperCase();
+            const rec = window.OPENFLIGHTS_DATA.airports[code];
+            if (Array.isArray(rec) && typeof rec[6] === 'string') {
+                raw = rec[6].trim();
+            }
         }
+        if (!raw) return '';
+
+        const urlMatch = raw.match(/\/wiki\/([^?#]+)/i);
+        if (urlMatch) {
+            raw = urlMatch[1];
+        } else {
+            raw = raw.split('#')[0].split('?')[0];
+        }
+
+        try {
+            raw = decodeURIComponent(raw);
+        } catch {}
+
+        return raw.replace(/^\/+|\/+$/g, '').replace(/_/g, ' ').trim();
+    }
+
+    function normalizeAirportMeta(airportName, iata, extraMeta) {
+        const meta = extraMeta && typeof extraMeta === 'object' ? extraMeta : {};
+        const upperCode = String(meta.code || iata || '').trim().toUpperCase();
+        const ofRec = upperCode && typeof window !== 'undefined'
+            ? window.OPENFLIGHTS_DATA?.airports?.[upperCode]
+            : null;
+
+        let nonstopFlights = null;
+        if (meta.nonstopFlights !== null && meta.nonstopFlights !== undefined && Number.isFinite(Number(meta.nonstopFlights))) {
+            nonstopFlights = Number(meta.nonstopFlights);
+        } else if (Array.isArray(ofRec) && Number.isFinite(Number(ofRec[5]))) {
+            nonstopFlights = Number(ofRec[5]);
+        }
+
+        return {
+            name: String(meta.name || airportName || (Array.isArray(ofRec) ? ofRec[2] : '') || upperCode || 'Airport').trim(),
+            code: upperCode,
+            city: String(meta.city || (Array.isArray(ofRec) ? ofRec[3] : '') || '').trim(),
+            country: String(meta.country || (Array.isArray(ofRec) ? ofRec[4] : '') || '').trim(),
+            nonstopFlights,
+            switchToWiki: meta.switchToWiki !== false
+        };
+    }
+
+    function buildNonstopBannerHtml(airportMeta) {
+        if (!airportMeta || !Number.isFinite(airportMeta.nonstopFlights)) return '';
+        const count = airportMeta.nonstopFlights;
+        const unit = count === 1 ? 'flight' : 'flights';
+        const codeTag = airportMeta.code
+            ? `<span class="font-mono-code font-bold text-sky-800">${escapeHtml(airportMeta.code)}</span> &middot; `
+            : '';
+        const clearRoutesBtn = typeof window.setOpenFlightsMode === 'function'
+            ? `<button type="button" onclick="setOpenFlightsMode('airport', true)"
+                    class="text-[10px] font-semibold text-sky-700 hover:text-sky-900 hover:underline shrink-0 cursor-pointer">
+                    Clear routes
+               </button>`
+            : '';
+
+        return `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200/80 text-[11px] text-sky-900">
+                <span class="flex items-center gap-1.5 font-medium">
+                    <i class="fa-solid fa-plane-departure text-sky-600 text-[10px]"></i>
+                    <span>${codeTag}Non-stop ${unit}: <b class="font-mono-code">${count.toLocaleString()}</b></span>
+                </span>
+                ${clearRoutesBtn}
+            </div>
+        `;
+    }
+
+    function renderAirportFallbackCard(container, airportMeta) {
+        if (!container) return;
+        const title = airportMeta.code && !airportMeta.name.toUpperCase().includes(airportMeta.code)
+            ? `${airportMeta.code} — ${airportMeta.name}`
+            : airportMeta.name;
+        const locationLine = [airportMeta.city, airportMeta.country].filter(Boolean).join(', ');
+        const nonstopHtml = buildNonstopBannerHtml(airportMeta);
+        const searchUrl = `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(airportMeta.name)}`;
+
+        container.innerHTML = `
+            <div class="space-y-2">
+                <div class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(title)}</div>
+                ${locationLine ? `<div class="text-[11px] text-slate-500">${escapeHtml(locationLine)}</div>` : ''}
+                ${nonstopHtml}
+                <p class="text-[11px] text-slate-400">No Wikipedia summary available for this airport.</p>
+                <div class="pt-0.5">
+                    <a href="${escapeHtml(searchUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline">
+                        Search on Wikipedia
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </a>
+                </div>
+            </div>
+        `;
+         if (state.autoScrollSummary) scrollSummaryIntoView('smooth');
+    }
+
+    /**
+     * Public hook for openflights.js airport clicks:
+     *   openWikiForAirport(name, lon, lat, iata, wikiSlug, airportMeta)
+     * Uses the embedded wikiSlug first, falls back to PMTiles/geosearch/name,
+     * and if Wikipedia is unavailable shows the airport name + non-stop flight count.
+     */
+    window.openWikiForAirport = async function (airportName, lon, lat, iata = '', wikiSlug = '', extraMeta = null) {
+        const airportMeta = normalizeAirportMeta(airportName, iata, extraMeta);
+
+        revealSummaryCard(airportMeta.switchToWiki);
 
         const hasCoords = Number.isFinite(Number(lon)) && Number.isFinite(Number(lat));
         const numLon = Number(lon);
         const numLat = Number(lat);
+        const coords = hasCoords ? [numLon, numLat] : null;
 
+        if (coords && map.getSource(SRC_SELECTED)) {
+            map.getSource(SRC_SELECTED).setData({
+                type: 'FeatureCollection',
+                features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: { label: airportMeta.name } }]
+            });
+        }
+
+        const body = document.getElementById('wiki-summary-body');
+        const clearBtn = document.getElementById('wiki-clear-selection');
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        if (!body) return;
+
+        const reqId = ++state.activeReqId;
+        state.activeArticle = null;
+
+        const showLoading = (msg) => {
+            body.innerHTML = `
+                <div class="space-y-2">
+                    <div class="font-bold text-slate-900 text-sm">${escapeHtml(airportMeta.name)}</div>
+                    ${buildNonstopBannerHtml(airportMeta)}
+                    <div class="text-[11px] text-slate-400">
+                        <i class="fa-solid fa-spinner fa-spin mr-1"></i>${escapeHtml(msg)}
+                    </div>
+                </div>
+            `;
+        };
+
+        const tryLoadTitle = async (candidateTitle, candidateCoords, pageId, sourceNote) => {
+            if (!candidateTitle) return false;
+            const slug = candidateTitle.replace(/ /g, '_');
+            const data = await fetchWikiSummary(slug);
+            if (reqId !== state.activeReqId) return true; // Superseded by newer click
+            if (!data) return false;
+
+            if (sourceNote) setMetaLine(sourceNote);
+            const fallbackUrl = pageId
+                ? `https://en.wikipedia.org/?curid=${encodeURIComponent(pageId)}`
+                : `https://en.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
+
+            await hydrateWikiArticle(body, slug, candidateCoords || coords, data, fallbackUrl, reqId, airportMeta);
+            return true;
+        };
+
+        // 1. Fast path: embedded Wikipedia slug from openflights_data.js or wiki_airports_data.js
+        const embeddedTitle = resolveEmbeddedAirportTitle(wikiSlug, iata);
+        if (embeddedTitle) {
+            showLoading('Loading Wikipedia summary...');
+            const ok = await tryLoadTitle(
+                embeddedTitle,
+                coords,
+                undefined,
+                `Airport matched from embedded database: "${embeddedTitle}"`
+            );
+            if (ok || reqId !== state.activeReqId) return;
+        }
+
+        // 2. Fallback: direct PMTiles tile lookup
+        showLoading('Searching Wikipedia for this airport...');
         let match = null;
         if (hasCoords) {
             try {
-                match = await findClosestAirportInPMTiles(numLon, numLat, airportName, iata);
+                match = await findClosestAirportInPMTiles(numLon, numLat, airportMeta.name, airportMeta.code);
             } catch (err) {
                 console.warn('Direct PMTiles airport tile lookup failed:', err);
             }
+            if (reqId !== state.activeReqId) return;
             if (!match) {
                 match = findClosestAirportInLoadedSource(numLon, numLat);
             }
         }
 
         if (match && match.title) {
-            setMetaLine(`Airport matched in Wiki PMTiles: "${match.title}" (${match.distKm.toFixed(1)} km)`);
-            await selectWikiFeature(match.title, [match.lon, match.lat], match.pageId);
-            return;
+            const ok = await tryLoadTitle(
+                match.title,
+                [match.lon, match.lat],
+                match.pageId,
+                `Airport matched in Wiki PMTiles: "${match.title}" (${match.distKm.toFixed(1)} km)`
+            );
+            if (ok || reqId !== state.activeReqId) return;
         }
 
-        // Fallback: English Wikipedia geosearch near the airport coordinates
+        // 3. Fallback: English Wikipedia geosearch near the airport coordinates
         if (hasCoords) {
             try {
                 const geoUrl =
                     `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${numLat}|${numLon}&gsradius=5000&gslimit=10&format=json&origin=*`;
                 const res = await fetch(geoUrl);
+                if (reqId !== state.activeReqId) return;
                 if (res.ok) {
-                    const data = await res.json();
-                    const hits = data.query?.geosearch || [];
+                    const geoData = await res.json();
+                    const hits = geoData.query?.geosearch || [];
                     const airportHit = hits.find((h) => AIRPORT_NAME_RE.test(h.title)) || hits[0];
                     if (airportHit?.title) {
-                        setMetaLine(`Airport matched via Wikipedia geosearch: "${airportHit.title}"`);
-                        await selectWikiFeature(airportHit.title, [airportHit.lon, airportHit.lat], airportHit.pageid);
-                        return;
+                        const ok = await tryLoadTitle(
+                            airportHit.title,
+                            [airportHit.lon, airportHit.lat],
+                            airportHit.pageid,
+                            `Airport matched via Wikipedia geosearch: "${airportHit.title}"`
+                        );
+                        if (ok || reqId !== state.activeReqId) return;
                     }
                 }
             } catch {}
         }
 
-        // Last resort: direct airport name lookup
-        if (airportName) {
-            await selectWikiFeature(airportName, hasCoords ? [numLon, numLat] : null);
+        // 4. Last Wikipedia attempt: direct airport name lookup
+        if (airportMeta.name && airportMeta.name !== embeddedTitle) {
+            const ok = await tryLoadTitle(
+                airportMeta.name,
+                coords,
+                undefined,
+                `Airport matched by name: "${airportMeta.name}"`
+            );
+            if (ok || reqId !== state.activeReqId) return;
         }
+
+        // 5. Wikipedia unavailable: show airport name and non-stop flight count
+        if (reqId !== state.activeReqId) return;
+        setMetaLine(`Wikipedia summary unavailable for "${airportMeta.name}".`);
+        renderAirportFallbackCard(body, airportMeta);
     };
 
     /*********************************************************************
@@ -1661,7 +1902,7 @@
             applyFilters(true);
         } catch (err) {
             setMetaLine(`GeoParquet error: ${err.message}`);
-            if (typeof showStatus === 'function') showStatus(`GeoParquet failed: ${err.message}`, true);
+            if (typeof showStatus === 'function') showStatus(`Failed to query GeoParquet: ${err.message}`, true);
         }
     }
 
@@ -1839,70 +2080,43 @@
         }[c]));
     }
 
+    async function fetchWikiSummary(slug) {
+        if (!slug) return null;
+        if (state.summaryCache.has(slug)) return state.summaryCache.get(slug);
+        try {
+            const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`);
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (!data || data.type === 'https://mediawiki.org/wiki/HyperSwitch/errors/not_found') {
+                return null;
+            }
+            state.summaryCache.set(slug, data);
+            return data;
+        } catch {
+            return null;
+        }
+    }
+
     function clearSelection() {
+        state.activeReqId++;
         state.activeArticle = null;
-        if (map.getSource(SRC_SELECTED)) {
+        if (typeof map !== 'undefined' && map && map.getSource(SRC_SELECTED)) {
             map.getSource(SRC_SELECTED).setData({ type: 'FeatureCollection', features: [] });
         }
         document.getElementById('wiki-clear-selection')?.classList.add('hidden');
         const body = document.getElementById('wiki-summary-body');
         if (body) {
-            body.innerHTML = 'Click a marker on the map to view its Wikipedia article summary here.';
+            body.innerHTML = 'Click an airport or Wiki-Place marker on the map to view its Wikipedia summary here.';
         }
+        window.setInspectorMode('elevation');
     }
 
-    async function selectWikiFeature(title, coords, pageId) {
-        if (!title) return;
-
-        if (typeof setLeftPanelCollapsed === 'function') setLeftPanelCollapsed(false);
-        if (typeof switchTab === 'function') switchTab('wiki');
-
+    async function hydrateWikiArticle(body, slug, coords, data, fallbackUrl, reqId, airportMeta = null) {
         if (coords && map.getSource(SRC_SELECTED)) {
             map.getSource(SRC_SELECTED).setData({
                 type: 'FeatureCollection',
-                features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: { label: title } }]
+                features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: { label: data.title || slug } }]
             });
-        }
-
-        const card = document.getElementById('wiki-summary-card');
-        const body = document.getElementById('wiki-summary-body');
-        const clearBtn = document.getElementById('wiki-clear-selection');
-        if (clearBtn) clearBtn.classList.remove('hidden');
-        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        if (!body) return;
-
-        const reqId = ++state.activeReqId;
-        const slug = title.replace(/ /g, '_');
-        const fallbackUrl = pageId
-            ? `https://en.wikipedia.org/?curid=${encodeURIComponent(pageId)}`
-            : `https://en.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
-
-        let data = state.summaryCache.get(slug);
-        if (!data) {
-            body.innerHTML = `
-                <div class="font-bold text-slate-900 text-sm">${escapeHtml(title)}</div>
-                <div class="text-[11px] text-slate-400 mt-1">
-                    <i class="fa-solid fa-spinner fa-spin mr-1"></i>Loading Wikipedia summary...
-                </div>
-            `;
-            try {
-                const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                data = await res.json();
-                if (reqId !== state.activeReqId) return;
-                state.summaryCache.set(slug, data);
-            } catch {
-                if (reqId !== state.activeReqId) return;
-                body.innerHTML = `
-                    <div class="font-bold text-slate-900 text-sm">${escapeHtml(title)}</div>
-                    <p class="text-xs text-slate-500 mt-1">Could not fetch summary right now.</p>
-                    <a href="${escapeHtml(fallbackUrl)}" target="_blank" rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-sky-600 hover:underline">
-                        Open on Wikipedia <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                    </a>
-                `;
-                return;
-            }
         }
 
         const leadThumb = normalizeProtoUrl(data.thumbnail?.source || '');
@@ -1913,6 +2127,7 @@
             slug,
             data,
             fallbackUrl,
+            airportMeta,
             photos: leadThumb ? [{ thumbUrl: leadThumb, fullUrl: leadFull }] : [],
             photoIdx: 0,
             mediaLoaded: false
@@ -1965,6 +2180,62 @@
         }
     }
 
+    async function selectWikiFeature(title, coords, pageId, airportMeta = null) {
+        if (!title) return;
+
+        revealSummaryCard(!airportMeta || airportMeta.switchToWiki !== false);
+
+        if (coords && map.getSource(SRC_SELECTED)) {
+            map.getSource(SRC_SELECTED).setData({
+                type: 'FeatureCollection',
+                features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: { label: title } }]
+            });
+        }
+
+        const body = document.getElementById('wiki-summary-body');
+        const clearBtn = document.getElementById('wiki-clear-selection');
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        if (!body) return;
+
+        const reqId = ++state.activeReqId;
+        const slug = title.replace(/ /g, '_');
+        const fallbackUrl = pageId
+            ? `https://en.wikipedia.org/?curid=${encodeURIComponent(pageId)}`
+            : `https://en.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
+
+        let data = state.summaryCache.get(slug);
+        if (!data) {
+            body.innerHTML = `
+                <div class="space-y-2">
+                    <div class="font-bold text-slate-900 text-sm">${escapeHtml(title)}</div>
+                    ${buildNonstopBannerHtml(airportMeta)}
+                    <div class="text-[11px] text-slate-400">
+                        <i class="fa-solid fa-spinner fa-spin mr-1"></i>Loading Wikipedia summary...
+                    </div>
+                </div>
+            `;
+            data = await fetchWikiSummary(slug);
+            if (reqId !== state.activeReqId) return;
+            if (!data) {
+                if (airportMeta) {
+                    renderAirportFallbackCard(body, airportMeta);
+                } else {
+                    body.innerHTML = `
+                        <div class="font-bold text-slate-900 text-sm">${escapeHtml(title)}</div>
+                        <p class="text-xs text-slate-500 mt-1">Could not fetch summary right now.</p>
+                        <a href="${escapeHtml(fallbackUrl)}" target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-sky-600 hover:underline">
+                            Open on Wikipedia <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                        </a>
+                    `;
+                }
+                return;
+            }
+        }
+
+        await hydrateWikiArticle(body, slug, coords, data, fallbackUrl, reqId, airportMeta);
+    }
+
     async function cycleNextPhoto() {
         const art = state.activeArticle;
         const body = document.getElementById('wiki-summary-body');
@@ -1995,11 +2266,12 @@
     }
 
     function renderSummaryCard(container, art) {
-        const { data, fallbackUrl, photos, photoIdx } = art;
+        const { data, fallbackUrl, photos, photoIdx, airportMeta } = art;
         const displayTitle = data.title || 'Wikipedia Article';
         const extract = data.extract || 'No summary text available for this article.';
         const pageUrl = data.content_urls?.desktop?.page || fallbackUrl;
         const curPhoto = photos[photoIdx] || null;
+        const nonstopHtml = buildNonstopBannerHtml(airportMeta);
 
         const thumbHtml = curPhoto ? `
             <div class="wiki-thumb-wrap group relative flex items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
@@ -2023,6 +2295,7 @@
 
         container.innerHTML = `
             <div class="space-y-2">
+                ${nonstopHtml}
                 ${thumbHtml}
                 <a href="${escapeHtml(pageUrl)}" target="_blank" rel="noopener noreferrer"
                     class="block font-bold text-sm text-slate-900 hover:text-sky-600 transition-colors leading-snug">
@@ -2041,14 +2314,18 @@
 
         const imgEl = document.getElementById('wiki-active-thumb');
         if (imgEl) {
-            imgEl.addEventListener('error', () => imgEl.closest('.wiki-thumb-wrap')?.remove());
+            const onSettled = () => {
+                if (state.autoScrollSummary) scrollSummaryIntoView('smooth');
+            };
+            imgEl.addEventListener('load', onSettled);
+            imgEl.addEventListener('error', () => {
+                imgEl.closest('.wiki-thumb-wrap')?.remove();
+                onSettled();
+            });
+            if (imgEl.complete) onSettled();
         }
 
-        document.getElementById('wiki-next-photo-btn')?.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            cycleNextPhoto();
-        });
+        if (state.autoScrollSummary) scrollSummaryIntoView('smooth');
     }
 
     /*********************************************************************

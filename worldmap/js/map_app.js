@@ -36,6 +36,7 @@ const overlayLayerGroups = {
  *************************************************************************/
 const mapStyle = {
     version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     projection: {
         // Smoothly morphs from 3D Globe at zoom <= 4 to Flat 2D Mercator at zoom >= 5
         // type: ['interpolate', ['linear'], ['zoom'], 4, 'globe', 5, 'mercator']
@@ -367,6 +368,10 @@ async function fetchElevation(lat, lon) {
 }
 
 async function updateMapState(lat, lon, fullLabel, shortTitle = '', zoomLevel = null) {
+    if (typeof window.setInspectorMode === 'function') {
+        window.setInspectorMode('elevation');
+    }
+
     targetLat = lat;
     targetLon = lon;
 
@@ -414,9 +419,10 @@ async function updateMapState(lat, lon, fullLabel, shortTitle = '', zoomLevel = 
 }
 
 map.on('click', (e) => {
-    // 1. Let Draw mode, Wiki-Place, and Starlink handle their own clicks first
+    // 1. Let Draw mode, Wiki-Place, Airports, and Starlink handle their own clicks first
     if (typeof isOpenDrawActive === 'function' && isOpenDrawActive()) return;
     if (typeof isOpenWikiHit === 'function' && isOpenWikiHit(e.point)) return;
+    if (typeof isExtraAirportHit === 'function' && isExtraAirportHit(e.point)) return;
     if (map.getLayer('lyr-starlink-sats') && map.queryRenderedFeatures(e.point, { layers: ['lyr-starlink-sats'] }).length) return;
 
     // 2. Auto-collapse left panel if unpinned
@@ -432,7 +438,7 @@ map.on('click', (e) => {
         isLayerVisible('lyr-of-airports') ||
         isLayerVisible('lyr-opensatellites') ||
         isLayerVisible('lyr-oc-lines') ||
-        (typeof isOpenWikiVisible === 'function' && isOpenWikiVisible()) 
+        (typeof isOpenWikiVisible === 'function' && isOpenWikiVisible())
     ) {
         return;
     }
@@ -646,3 +652,216 @@ document.getElementById('location-input').addEventListener('keypress', (e) => {
 map.on('load', () => {
     switchLayer('shadedRelief');
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*************************************************************************
+ * 9. UNIVERSAL PAN CONTROLS (MIDDLE-BUTTON & SPACEBAR-DRAG ON ALL TABS)
+ *************************************************************************/
+(function setupUniversalPanControls() {
+    if (typeof map === 'undefined' || !map) return;
+
+    const canvas = map.getCanvas();
+    const canvasContainer = map.getCanvasContainer();
+
+    const panState = {
+        mode: null,             // 'middle' | 'space' | null
+        spaceHeld: false,
+        lastPx: null,
+        pausedScrollZoom: false,
+        suppressClickUntil: 0
+    };
+
+    function isTextEntryFocused() {
+        const el = document.activeElement;
+        if (!el) return false;
+        if (el.isContentEditable) return true;
+        const tag = el.tagName;
+        if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        if (tag === 'INPUT') {
+            const type = (el.type || 'text').toLowerCase();
+            return !['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'reset', 'file'].includes(type);
+        }
+        return false;
+    }
+
+    function isDrawGestureInProgress() {
+        return typeof window.isOpenDrawPointerDown === 'function' && window.isOpenDrawPointerDown();
+    }
+
+    function restoreCursor() {
+        if (panState.mode) {
+            canvas.style.cursor = 'grabbing';
+            return;
+        }
+        if (panState.spaceHeld) {
+            canvas.style.cursor = 'grab';
+            return;
+        }
+        const drawCursor = typeof window.getOpenDrawCursor === 'function'
+            ? window.getOpenDrawCursor()
+            : null;
+        canvas.style.cursor = drawCursor !== null ? drawCursor : '';
+    }
+
+    function stopPan(suppressClick = false) {
+        if (suppressClick) {
+            panState.suppressClickUntil = Date.now() + 250;
+        }
+        panState.mode = null;
+        panState.lastPx = null;
+
+        if (panState.pausedScrollZoom && map.scrollZoom) {
+            map.scrollZoom.enable();
+        }
+        panState.pausedScrollZoom = false;
+        restoreCursor();
+    }
+
+    function resetAllPanState() {
+        const wasDragging = !!panState.mode;
+        panState.spaceHeld = false;
+        stopPan(wasDragging);
+    }
+
+    // Intercept mousedown before MapLibre / Draw / Airport / Wiki-Place handlers
+    canvasContainer.addEventListener('mousedown', (e) => {
+        if (isDrawGestureInProgress()) return;
+
+        const isMiddle = e.button === 1;
+        const isSpaceLeft = panState.spaceHeld && e.button === 0;
+        if (!isMiddle && !isSpaceLeft) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        panState.mode = isMiddle ? 'middle' : 'space';
+        panState.lastPx = { x: e.clientX, y: e.clientY };
+
+        if (typeof window.hideOpenDrawMeasure === 'function') {
+            window.hideOpenDrawMeasure();
+        }
+
+        // Prevent a clickable scroll wheel from firing accidental zoom ticks while pressed
+        if (isMiddle && map.scrollZoom && map.scrollZoom.isEnabled()) {
+            map.scrollZoom.disable();
+            panState.pausedScrollZoom = true;
+        }
+
+        restoreCursor();
+    }, true);
+
+    // Block browser autoscroll and Linux middle-click paste on the map canvas
+    canvasContainer.addEventListener('auxclick', (e) => {
+        if (e.button === 1) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
+    // Run pan in window CAPTURE phase so it executes BEFORE canvasContainer blocks hover events
+    window.addEventListener('mousemove', (e) => {
+        if (!panState.mode || !panState.lastPx) return;
+
+        // Release pan automatically if button was let go outside the browser window
+        if (typeof e.buttons === 'number') {
+            if (panState.mode === 'middle' && (e.buttons & 4) === 0) {
+                stopPan(true);
+                return;
+            }
+            if (panState.mode === 'space' && (e.buttons & 1) === 0) {
+                stopPan(true);
+                return;
+            }
+        }
+
+        const dx = e.clientX - panState.lastPx.x;
+        const dy = e.clientY - panState.lastPx.y;
+        panState.lastPx = { x: e.clientX, y: e.clientY };
+        if (dx !== 0 || dy !== 0) {
+            map.panBy([-dx, -dy], { animate: false });
+        }
+    }, true);
+
+    // Prevent hover cursor flicker from airports/Wiki-Place/Draw while panning or holding Space
+    canvasContainer.addEventListener('mousemove', (e) => {
+        if (panState.mode || panState.spaceHeld) {
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
+    // Suppress trailing click events right after a Spacebar-drag pan
+    canvasContainer.addEventListener('click', (e) => {
+        if (panState.mode || panState.spaceHeld || Date.now() < panState.suppressClickUntil) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
+    window.addEventListener('mouseup', (e) => {
+        if (panState.mode === 'middle' && e.button === 1) {
+            stopPan(true);
+        } else if (panState.mode === 'space' && e.button === 0) {
+            stopPan(true);
+        }
+    }, true);
+
+    // Spacebar hold for trackpad panning (ignored while typing in text fields)
+    window.addEventListener('keydown', (e) => {
+        if (e.code !== 'Space' && e.key !== ' ') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (isTextEntryFocused() || isDrawGestureInProgress()) return;
+
+        e.preventDefault();
+        if (e.repeat || panState.spaceHeld) return;
+
+        panState.spaceHeld = true;
+        if (typeof window.hideOpenDrawMeasure === 'function') {
+            window.hideOpenDrawMeasure();
+        }
+        restoreCursor();
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.code !== 'Space' && e.key !== ' ') return;
+        if (!panState.spaceHeld) return;
+
+        const wasSpaceDragging = panState.mode === 'space';
+        panState.spaceHeld = false;
+        stopPan(wasSpaceDragging);
+    });
+
+    window.addEventListener('blur', resetAllPanState);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) resetAllPanState();
+    });
+
+    window.isTempPanActive = function () {
+        return !!(panState.mode || panState.spaceHeld || Date.now() < panState.suppressClickUntil);
+    };
+})();

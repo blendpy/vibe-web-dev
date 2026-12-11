@@ -106,7 +106,18 @@
             padding: 12px 14px !important;
         }
 
-        /* Overlay layer cards: unchecked = title, checkbox, subtitle; checked = title, checkbox, controls */
+        /* Overlay layer cards: clickable row + unchecked/checked state transitions */
+        .layer-card {
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .layer-card:hover {
+            background-color: rgba(241, 245, 249, 0.95);
+            border-color: #cbd5e1;
+        }
+        .layer-card div.layer-controls {
+            cursor: default;
+        }
         .layer-card:not(:has(.layer-toggle:checked)) .layer-controls {
             display: none !important;
         }
@@ -237,18 +248,6 @@
                 <!-- TAB 1: OVERLAYS & GRATICULE GRID -->
                 <div id="tab-panel-overlays" class="space-y-3">
 
-                    <!-- US Hydrography -->
-                    <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <i class="fa-solid fa-water text-sky-500 text-xs"></i>
-                                <span class="text-xs font-bold text-slate-800">US Hydrography (USGS NHD)</span>
-                            </div>
-                            <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">US &amp; border watersheds — rivers and lakes</p>
-                        </div>
-                        <input type="checkbox" id="toggle-hydro" onchange="toggleOverlay('hydro', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
-                    </div>
-
                     <!-- 3DEP Hillshade Enhancement -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div class="flex items-start justify-between gap-3">
@@ -280,35 +279,6 @@
                         <input type="checkbox" id="toggle-labels" onchange="toggleOverlay('labels', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
                     </div>
 
-                    <!-- Global Cloud Cover -->
-                    <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <i class="fa-solid fa-cloud text-sky-400 text-xs"></i>
-                                    <span class="text-xs font-bold text-slate-800">Global Cloud Cover</span>
-                                    <span id="clouds-source-badge" class="layer-controls text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">Off</span>
-                                </div>
-                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Near real-time EUMETSAT satellite clouds (CDN fallback)</p>
-                            </div>
-                            <div class="flex items-center gap-2 mt-0.5">
-                                <button onclick="refreshCloudsLayer()" title="Reload latest cloud map"
-                                    class="layer-controls text-slate-400 hover:text-sky-600 transition-colors text-xs">
-                                    <i class="fa-solid fa-rotate"></i>
-                                </button>
-                                <input type="checkbox" id="toggle-clouds" onchange="toggleCloudsLayer(this.checked)"
-                                    class="layer-toggle w-4 h-4 accent-sky-600 rounded cursor-pointer" />
-                            </div>
-                        </div>
-                        <div class="layer-controls flex items-center gap-2 pt-1">
-                            <span class="text-[10px] text-slate-500">Opacity:</span>
-                            <input type="range" id="clouds-opacity-slider" min="10" max="100" value="50"
-                                oninput="updateCloudsOpacity(this.value)"
-                                class="flex-1 accent-sky-500 h-1 bg-slate-200 rounded cursor-pointer" />
-                            <span id="clouds-opacity-label" class="text-[10px] font-mono-code text-slate-600">50%</span>
-                        </div>
-                    </div>
-
                     <!-- Airports & Flight Routes -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div class="flex items-start justify-between gap-2">
@@ -327,7 +297,7 @@
                                 <option value="major" selected>Major Corridors (3+ airlines)</option>
                                 <option value="top10">Top 10 Busiest Airports</option>
                                 <option value="all">All Routes (~18.8k)</option>
-                                <option value="selected">Selected Airport Only</option>
+                                <option value="airport">Selected Airport Only</option>
                                 <optgroup id="of-top10-group" label="Top 10 Hub Quick-Pick"></optgroup>
                             </select>
                             <input type="text" id="of-iata-input" maxlength="3" placeholder="IATA"
@@ -338,7 +308,34 @@
                                 Go
                             </button>
                         </div>
+                        <div class="layer-controls space-y-1.5 pt-1.5 border-t border-slate-200/80 text-[11px]">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer select-none">
+                                    <input type="checkbox" id="toggle-extra-airports" onchange="toggleExtraAirportsLayer(this.checked)"
+                                        class="w-3.5 h-3.5 accent-teal-600 rounded cursor-pointer" />
+                                    <span>Extra Wiki Airports</span>
+                                </label>
+                                <div class="flex items-center gap-2.5">
+                                    <label class="flex items-center gap-1 font-medium text-slate-700 cursor-pointer select-none"
+                                        title="Show non-overlapping airport names; hover any airport to enlarge">
+                                        <input type="checkbox" id="toggle-airport-labels" onchange="toggleAirportLabels(this.checked)"
+                                            class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
+                                        <span>Labels</span>
+                                    </label>
+                                    <span id="of-extra-zoom-hint" class="text-[10px] font-mono-code text-slate-400">z6+</span>
+                                </div>
+                            </div>
+                            <div id="of-extra-legend" class="hidden flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-slate-500 pt-0.5">
+                                <span class="inline-flex items-center gap-1"><span class="text-indigo-600 text-[11px] leading-none">&#9670;</span>Large</span>
+                                <span class="inline-flex items-center gap-1"><span class="text-teal-600 text-[11px] leading-none">&#9670;</span>Med</span>
+                                <span class="inline-flex items-center gap-1"><span class="text-emerald-500 text-[10px] leading-none">&#9650;</span>Small</span>
+                                <span class="inline-flex items-center gap-1"><span class="text-sky-600 text-[11px] leading-none">&#9670;</span>Seaplane</span>
+                                <span class="inline-flex items-center gap-1"><span class="inline-flex items-center justify-center w-3 h-3 rounded-[2px] bg-purple-600 text-white text-[8px] font-bold leading-none">H</span>Heliport</span>
+                            </div>
+                        </div>
                     </div>
+
+
 
                     <!-- Satellites & Orbits -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
@@ -406,6 +403,18 @@
                         </div>
                     </div>
 
+                    <!-- US Hydrography -->
+                    <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-water text-sky-500 text-xs"></i>
+                                <span class="text-xs font-bold text-slate-800">US Hydrography (USGS NHD)</span>
+                            </div>
+                            <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">US &amp; border watersheds — rivers and lakes</p>
+                        </div>
+                        <input type="checkbox" id="toggle-hydro" onchange="toggleOverlay('hydro', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
+                    </div>
+
                     <!-- Global Ocean Currents -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
                         <div class="flex items-start justify-between gap-2">
@@ -420,6 +429,35 @@
                         </div>
                         <div class="layer-controls text-[10px] font-mono-code text-slate-500 bg-white border border-slate-200 rounded px-2 py-1">
                             Mode: <b class="text-slate-700">Summer Solstice</b> &middot; (June)
+                        </div>
+                    </div>
+
+                    <!-- Global Cloud Cover -->
+                    <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-cloud text-sky-400 text-xs"></i>
+                                    <span class="text-xs font-bold text-slate-800">Global Cloud Cover</span>
+                                    <span id="clouds-source-badge" class="layer-controls text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">Off</span>
+                                </div>
+                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Near real-time EUMETSAT satellite clouds (CDN fallback)</p>
+                            </div>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <button onclick="refreshCloudsLayer()" title="Reload latest cloud map"
+                                    class="layer-controls text-slate-400 hover:text-sky-600 transition-colors text-xs">
+                                    <i class="fa-solid fa-rotate"></i>
+                                </button>
+                                <input type="checkbox" id="toggle-clouds" onchange="toggleCloudsLayer(this.checked)"
+                                    class="layer-toggle w-4 h-4 accent-sky-600 rounded cursor-pointer" />
+                            </div>
+                        </div>
+                        <div class="layer-controls flex items-center gap-2 pt-1">
+                            <span class="text-[10px] text-slate-500">Opacity:</span>
+                            <input type="range" id="clouds-opacity-slider" min="10" max="100" value="50"
+                                oninput="updateCloudsOpacity(this.value)"
+                                class="flex-1 accent-sky-500 h-1 bg-slate-200 rounded cursor-pointer" />
+                            <span id="clouds-opacity-label" class="text-[10px] font-mono-code text-slate-600">50%</span>
                         </div>
                     </div>
 
@@ -458,33 +496,52 @@
             </div>
 
 
-                <!-- SELECTED POINT & ELEVATION CARD -->
-                <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl p-3.5 shadow-md border border-slate-700">
-                    <div class="flex items-start justify-between gap-2 mb-2">
-                        <div>
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400 block">Selected Point &amp; Elevation</span>
-                            <h4 id="loc-name" class="font-bold text-sm text-white leading-snug">Raleigh, North Carolina</h4>
+
+
+<!-- MERGED PANEL: SWITCHES BETWEEN ELEVATION AND WIKIPEDIA SUMMARY (ALL TABS) -->
+                <div id="merged-inspector-card" class="rounded-xl border border-slate-700/80 shadow-md overflow-hidden bg-white">
+                    <!-- Mode 1: Selected Point & Elevation (map_app.js) -->
+                    <div id="elevation-inspector-card" class="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-3.5">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400 block">Selected Point &amp; Elevation</span>
+                                <h4 id="loc-name" class="font-bold text-sm text-white leading-snug">Raleigh, North Carolina</h4>
+                            </div>
+                            <button onclick="centerOnTarget()" title="Re-center on Pin" class="bg-slate-700/80 hover:bg-sky-600 text-white p-2 rounded-lg text-xs transition-colors shrink-0">
+                                <i class="fa-solid fa-crosshairs"></i>
+                            </button>
                         </div>
-                        <button onclick="centerOnTarget()" title="Re-center on Pin" class="bg-slate-700/80 hover:bg-sky-600 text-white p-2 rounded-lg text-xs transition-colors shrink-0">
-                            <i class="fa-solid fa-crosshairs"></i>
-                        </button>
+
+                        <div class="grid grid-cols-2 gap-2 my-2.5 bg-slate-950/60 p-2.5 rounded-lg border border-slate-700/80 text-xs">
+                            <div>
+                                <span class="text-[10px] text-slate-400 block">Coordinates (WGS84)</span>
+                                <span id="loc-details" class="font-mono-code text-slate-100 font-medium text-[11px]">35.7796, -78.6382</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-slate-400 block">Terrain Elevation</span>
+                                <span id="loc-elevation" class="font-mono-code text-emerald-400 font-semibold text-[11px]">Querying DEM...</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-[11px] text-slate-300 pt-1">
+                            <span><i class="fa-solid fa-hand-pointer text-sky-400 mr-1"></i>Click anywhere on map to inspect elevation</span>
+                        </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 my-2.5 bg-slate-950/60 p-2.5 rounded-lg border border-slate-700/80 text-xs">
-                        <div>
-                            <span class="text-[10px] text-slate-400 block">Coordinates (WGS84)</span>
-                            <span id="loc-details" class="font-mono-code text-slate-100 font-medium text-[11px]">35.7796, -78.6382</span>
+                    <!-- Mode 2: Wikipedia Summary (openwiki.js — replaces Elevation while active) -->
+                    <div id="wiki-summary-card" class="hidden p-3.5 bg-white space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-book-atlas"></i> Wikipedia Summary
+                            </span>
+                            <button type="button" id="wiki-clear-selection" class="hidden text-[10px] text-slate-400 hover:text-slate-700 cursor-pointer">Clear</button>
                         </div>
-                        <div>
-                            <span class="text-[10px] text-slate-400 block">Terrain Elevation</span>
-                            <span id="loc-elevation" class="font-mono-code text-emerald-400 font-semibold text-[11px]">Querying DEM...</span>
+                        <div id="wiki-summary-body" class="text-xs text-slate-500 leading-relaxed">
+                            Click an airport or Wiki-Place marker on the map to view its Wikipedia summary here.
                         </div>
                     </div>
+                </div>                
 
-                    <div class="flex items-center justify-between text-[11px] text-slate-300 pt-1">
-                        <span><i class="fa-solid fa-hand-pointer text-sky-400 mr-1"></i>Click anywhere on map to inspect elevation</span>
-                    </div>
-                </div>
 
             </div>
         </aside>
@@ -585,6 +642,7 @@
     
     <script src="./js/map_app.js"></script>
     <script src="./js/openflights_data.js"></script>
+    <script src="./js/wiki_airports_data.js"></script>
     <script src="./js/openflights.js"></script>
     <script src="./js/opensatellites_data.js"></script>
     <script src="./js/opensatellites.js"></script>
@@ -594,6 +652,22 @@
     <script src="./js/openwiki.js"></script>
     <script src="./js/opendraw.js"></script>
     <script>
+        (function enableOverlayRowClicks() {
+            const overlaysPanel = document.getElementById('tab-panel-overlays');
+            if (!overlaysPanel) return;
+
+            overlaysPanel.addEventListener('click', (event) => {
+                const card = event.target.closest('.layer-card');
+                if (!card) return;
+                if (event.target.closest('input, select, button, a, label, div.layer-controls')) return;
+
+                const checkbox = card.querySelector('.layer-toggle');
+                if (checkbox) {
+                    checkbox.click();
+                }
+            });
+        })();
+
         (function applyBaseLayerFromQuery() {
             const baseParam = new URLSearchParams(window.location.search).get('base');
             if (!baseParam) return;
