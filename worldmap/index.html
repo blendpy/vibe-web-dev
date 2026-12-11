@@ -198,21 +198,32 @@
             </div>
         </div>
 
-        <!-- Live Cursor Coordinates & Zoom Readout -->
-        <div class="hidden xl:flex items-center gap-4 text-xs bg-slate-800/90 px-3.5 py-1.5 rounded-lg border border-slate-700">
-            <div class="flex items-center gap-1.5">
-                <i class="fa-solid fa-compass text-sky-400"></i>
-                <span class="text-slate-400">Cursor:</span>
-                <span id="track-lat" class="font-mono-code text-white font-medium">35.7796</span>,
-                <span id="track-lon" class="font-mono-code text-white font-medium">-78.6382</span>
-            </div>
-            <div class="h-3.5 w-[1px] bg-slate-700"></div>
-            <div class="flex items-center gap-1.5">
-                <i class="fa-solid fa-layer-group text-emerald-400"></i>
-                <span class="text-slate-400">Zoom:</span>
-                <span id="track-zoom" class="font-mono-code text-emerald-300 font-semibold">3.5</span>
+
+        <!-- Better Maps Button + Live Cursor Coordinates & Zoom Readout -->
+        <div class="flex items-center gap-2.5 shrink-0">
+            <button type="button" onclick="openBetterMapsModal()" title="Browse curated external maps & GIS tools"
+                class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-100 hover:text-white text-xs font-semibold border border-slate-600 hover:border-sky-400 transition-colors shadow-sm cursor-pointer">
+                <i class="fa-solid fa-compass text-amber-400"></i>
+                <span>Better Maps</span>
+            </button>
+
+            <div class="hidden xl:flex items-center gap-4 text-xs bg-slate-800/90 px-3.5 py-1.5 rounded-lg border border-slate-700">
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-compass text-sky-400"></i>
+                    <span class="text-slate-400">Cursor:</span>
+                    <span id="track-lat" class="font-mono-code text-white font-medium">35.7796</span>,
+                    <span id="track-lon" class="font-mono-code text-white font-medium">-78.6382</span>
+                </div>
+                <div class="h-3.5 w-[1px] bg-slate-700"></div>
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-layer-group text-emerald-400"></i>
+                    <span class="text-slate-400">Zoom:</span>
+                    <span id="track-zoom" class="font-mono-code text-emerald-300 font-semibold">3.5</span>
+                </div>
             </div>
         </div>
+
+
     </header>
 
     <!-- MAIN WORKSPACE -->
@@ -651,6 +662,7 @@
     <script src="./js/openclouds.js"></script>
     <script src="./js/openwiki.js"></script>
     <script src="./js/opendraw.js"></script>
+    <script src="./js/bettermaps.js"></script>
     <script>
         (function enableOverlayRowClicks() {
             const overlaysPanel = document.getElementById('tab-panel-overlays');

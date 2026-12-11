@@ -613,6 +613,7 @@ function getLeftPanelEl() {
            document.querySelector('aside');
 }
 
+
 function switchTab(tabName) {
     ['overlays', 'wiki', 'draw'].forEach((t) => {
         const panel = document.getElementById(`tab-panel-${t}`);
@@ -624,7 +625,15 @@ function switchTab(tabName) {
             btn.classList.toggle('shadow-sm', t === tabName);
         }
     });
+
+    const activePanel = document.getElementById(`tab-panel-${tabName}`);
+    const scroller = activePanel?.closest('.overflow-y-auto') ||
+        document.querySelector('#sidebar .overflow-y-auto');
+    if (scroller && scroller.scrollTop > 0) {
+        scroller.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 }
+
 
 let statusTimeout = null;
 function showStatus(text, isError = false) {
