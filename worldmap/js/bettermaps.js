@@ -3,7 +3,7 @@
  * Categorized, searchable "Better Maps" directory modal for Global GIS Flow Map
  * - Groups multi-map sites (Zoom Earth, NOAA, Radio Garden) with compact sub-links
  * - 12 categories arranged in 2 even rows of 6 (no horizontal scrollbar)
- * - Integer 5-star ratings with Top Rated sorting and US Only filter
+ * - Integer 5-star ratings, full-card clickable panels, Top Rated sort & US filter
  *************************************************************************/
 (function () {
     'use strict';
@@ -113,24 +113,21 @@
             url: 'https://earth.nullschool.net/',
             category: 'weather',
             rating: 5,
-            desc: 'Animated 3D globe visualizing global wind streams, ocean currents, sea temperature, and particulates.',
-            added: true
+            desc: 'Animated 3D globe visualizing global wind streams, ocean currents, sea temperature, and particulates.'
         },
         {
             name: 'Ventusky',
             url: 'https://www.ventusky.com/',
             category: 'weather',
             rating: 4,
-            desc: 'Smooth animated weather model maps for wind, precipitation, fronts, snow cover, and air quality.',
-            added: true
+            desc: 'Smooth animated weather model maps for wind, precipitation, fronts, snow cover, and air quality.'
         },
         {
             name: 'LightningMaps.org',
             url: 'https://www.lightningmaps.org/',
             category: 'weather',
             rating: 4,
-            desc: 'Real-time global lightning strike detections with expanding thunder-wave rings.',
-            added: true
+            desc: 'Real-time global lightning strike detections with expanding thunder-wave rings.'
         },
         {
             name: 'NOAA Storm Prediction Center',
@@ -162,8 +159,14 @@
             url: 'https://globe.adsbexchange.com/',
             category: 'aviation',
             rating: 4,
-            desc: 'Unfiltered live ADS-B flight radar including military, general aviation, and private aircraft.',
-            added: true
+            desc: 'Unfiltered live ADS-B flight radar including military, general aviation, and private aircraft.'
+        },
+        {
+            name: 'GodsView AI',
+            url: 'https://godsviewai.com/',
+            category: 'aviation',
+            rating: 3,
+            desc: 'Live global tracking map combining real-time flights, ships, satellites, earthquakes, wildfires, weather, and public webcams (free tier is ad-supported).'
         },
         {
             name: 'CrashAtlas',
@@ -252,8 +255,7 @@
             url: 'https://earthquake.usgs.gov/earthquakes/map/',
             category: 'hazards',
             rating: 5,
-            desc: 'Real-time global earthquake map with magnitude filters, tectonic plate boundaries, and ShakeMaps.',
-            added: true
+            desc: 'Real-time global earthquake map with magnitude filters, tectonic plate boundaries, and ShakeMaps.'
         },
 
         // --- SPACE & EARTH OBSERVATION ---
@@ -269,8 +271,7 @@
             url: 'https://worldview.earthdata.nasa.gov/',
             category: 'space',
             rating: 5,
-            desc: 'Browse full-resolution daily global NASA satellite imagery, aerosols, ice cover, and historical archives.',
-            added: true
+            desc: 'Browse full-resolution daily global NASA satellite imagery, aerosols, ice cover, and historical archives.'
         },
 
         // --- INFRASTRUCTURE & TELECOM ---
@@ -294,24 +295,21 @@
             url: 'https://www.openrailwaymap.org/',
             category: 'infra',
             rating: 4,
-            desc: 'Detailed worldwide railway map showing tracks, gauges, electrification, max speeds, and signals.',
-            added: true
+            desc: 'Detailed worldwide railway map showing tracks, gauges, electrification, max speeds, and signals.'
         },
         {
             name: 'Submarine Cable Map',
             url: 'https://www.submarinecablemap.com/',
             category: 'infra',
             rating: 4,
-            desc: 'TeleGeography\'s interactive map of undersea fiber-optic cables and landing stations powering the internet.',
-            added: true
+            desc: 'TeleGeography\'s interactive map of undersea fiber-optic cables and landing stations powering the internet.'
         },
         {
             name: 'Open Infrastructure Map',
             url: 'https://openinframap.org/',
             category: 'infra',
             rating: 4,
-            desc: 'Global high-voltage power grids, power plants, pipelines, and telecom infrastructure from OSM.',
-            added: true
+            desc: 'Global high-voltage power grids, power plants, pipelines, and telecom infrastructure from OSM.'
         },
 
         // --- DATA, DEMOGRAPHICS & BOUNDARIES ---
