@@ -98,7 +98,7 @@
                 { label: 'Humidity',                   url: 'https://zoom.earth/maps/humidity/' },
                 { label: 'Pressure',                   url: 'https://zoom.earth/maps/pressure/' },
                 { label: 'Precipitation',              url: 'https://zoom.earth/maps/precipitation/' },
-                { label: 'Satellite (Clouds by Date)', url: 'https://zoom.earth/maps/satellite/' }
+                { label: 'Satellite Clouds',           url: 'https://zoom.earth/maps/satellite/' }
             ]
         },
         {
@@ -558,7 +558,7 @@
 
         const overlay = document.createElement('div');
         overlay.id = 'better-maps-modal';
-        overlay.className = 'hidden fixed inset-0 z-[2000] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 md:p-6 select-text';
+        overlay.className = 'hidden fixed inset-0 z-[2000] bg-slate-950/70 backdrop-blur-xs flex items-stretch justify-center p-2 sm:p-4 select-text';
 
         overlay.innerHTML = `
             <div class="bg-slate-50 w-full max-w-5xl max-h-[88vh] rounded-2xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden">
