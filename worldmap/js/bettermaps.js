@@ -387,7 +387,7 @@
             name: 'GeoSlice',
             url: 'https://geoslice.net/',
             category: 'fun',
-            rating: 3,
+            rating: 1,
             desc: 'Daily geography map puzzle where you slice real regions into equal halves, thirds, or quarters by population.'
         }
     ];

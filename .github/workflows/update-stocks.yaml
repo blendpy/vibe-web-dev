@@ -1,0 +1,35 @@
+name: Update Stock & Fund Prices
+
+on:
+  schedule:
+    # 23:30 UTC Mon–Fri (6:30 PM EST / 7:30 PM EDT — after mutual fund NAVs post)
+    - cron: '30 23 * * 1-5'
+  workflow_dispatch: # Adds a manual "Run workflow" button in GitHub's Actions tab
+
+permissions:
+  contents: write # Allows this job to commit the updated market_data.js
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install --upgrade yfinance curl_cffi pandas
+
+      - name: Fetch market data
+        run: python update_market_data.py --fast
+
+      - name: Commit updated market_data.js
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market_data.js
+          git diff --staged --quiet || (git commit -m "Auto-update market_data.js" && git push)

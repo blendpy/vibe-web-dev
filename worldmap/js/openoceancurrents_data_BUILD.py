@@ -472,8 +472,11 @@ def build_js_from_netcdf(nc_path, season_label, max_currents=MAX_CURRENTS, log_f
             log_fn=log_fn,
         )
 
+    parsed_date = parse_date_from_filename(nc_path)  # <-- ADD THIS LINE
+
     payload = {
         "source": f"NASA OSCAR ({os.path.basename(nc_path)})",
+        "date": parsed_date or "",                   # <-- ADD THIS LINE
         "seasons": {
             "summer": season_label
         },
@@ -494,6 +497,7 @@ def build_js_from_netcdf(nc_path, season_label, max_currents=MAX_CURRENTS, log_f
         "count": len(currents),
         "season_label": season_label,
     }
+
 
 
 # ---------------------------------------------------------------------------

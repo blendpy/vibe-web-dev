@@ -296,9 +296,12 @@
                             <div>
                                 <div class="flex items-center gap-2">
                                     <i class="fa-solid fa-plane text-sky-600 text-xs"></i>
-                                    <span class="text-xs font-bold text-slate-800">Airports &amp; Flight Routes</span>
+                                    <span class="text-xs font-bold text-slate-800">
+                                        Airports &amp; Flight Routes
+                                        <span class="font-normal text-slate-500">(2014)</span>
+                                    </span>
                                 </div>
-                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">OpenFlights great-circle network (click any airport)</p>
+                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">2014 OpenFlights great-circle network (click any airport)</p>
                             </div>
                             <input type="checkbox" id="toggle-openflights" onchange="toggleOpenFlightsLayer(this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
                         </div>
@@ -329,7 +332,7 @@
                                 <div class="flex items-center gap-2.5">
                                     <label class="flex items-center gap-1 font-medium text-slate-700 cursor-pointer select-none"
                                         title="Show non-overlapping airport names; hover any airport to enlarge">
-                                        <input type="checkbox" id="toggle-airport-labels" onchange="toggleAirportLabels(this.checked)"
+                                        <input type="checkbox" id="toggle-airport-labels" checked onchange="toggleAirportLabels(this.checked)"
                                             class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
                                         <span>Labels</span>
                                     </label>
@@ -354,7 +357,10 @@
                             <div>
                                 <div class="flex items-center gap-2">
                                     <i class="fa-solid fa-satellite text-amber-500 text-xs"></i>
-                                    <span class="text-xs font-bold text-slate-800">Satellites &amp; Orbits</span>
+                                    <span class="text-xs font-bold text-slate-800">
+                                        Satellites &amp; Orbits
+                                        <span id="satellites-date-label" class="font-normal text-slate-500"></span>
+                                    </span>
                                 </div>
                                 <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Live SGP4 orbits &amp; footprints (auto-hides flights)</p>
                             </div>
@@ -432,14 +438,17 @@
                             <div>
                                 <div class="flex items-center gap-2">
                                     <i class="fa-solid fa-water text-orange-500 text-xs"></i>
-                                    <span class="text-xs font-bold text-slate-800">Global Ocean Currents</span>
+                                    <span class="text-xs font-bold text-slate-800">
+                                        Global Ocean Currents
+                                        <span id="oceancurrents-date-label" class="font-normal text-slate-500"></span>
+                                    </span>
                                 </div>
                                 <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Warm/cold gyres &amp; flow streaks</p>
                             </div>
                             <input type="checkbox" id="toggle-oceancurrents" onchange="toggleOceanCurrentsLayer(this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-orange-500 rounded cursor-pointer" />
                         </div>
-                        <div class="layer-controls text-[10px] font-mono-code text-slate-500 bg-white border border-slate-200 rounded px-2 py-1">
-                            Mode: <b class="text-slate-700">Summer Solstice</b> &middot; (June)
+                        <div id="oceancurrents-mode-info" class="layer-controls text-[10px] font-mono-code text-slate-500 bg-white border border-slate-200 rounded px-2 py-1">
+                            Data: <b class="text-slate-700">Loading...</b>
                         </div>
                     </div>
 
@@ -447,9 +456,12 @@
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center flex-wrap gap-1.5">
                                     <i class="fa-solid fa-cloud text-sky-400 text-xs"></i>
-                                    <span class="text-xs font-bold text-slate-800">Global Cloud Cover</span>
+                                    <span class="text-xs font-bold text-slate-800">
+                                        Global Cloud Cover
+                                        <span id="clouds-date-label" class="font-normal text-slate-500">(Live)</span>
+                                    </span>
                                     <span id="clouds-source-badge" class="layer-controls text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">Off</span>
                                 </div>
                                 <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Near real-time EUMETSAT satellite clouds (CDN fallback)</p>
@@ -588,25 +600,25 @@
                     </div>
                 </div>
 
-                <!-- 2. Global World Topo -->
+                <!-- 2. Open Street Map / 2020 Street Map -->
                 <div onclick="switchLayer('worldTopo')" id="btn-worldTopo" class="basemap-card group cursor-pointer rounded-xl border-2 border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg transition-all hover:border-slate-400">
                     <div class="basemap-thumb thumb-world-topo h-16 w-full rounded-lg mb-2 relative overflow-hidden border border-slate-200/80 flex items-end p-1.5">
-                        <span class="text-[9px] font-bold bg-emerald-900/75 text-white px-1.5 py-0.5 rounded">Global Topo</span>
+                        <span id="world-topo-thumb-badge" class="text-[9px] font-bold bg-emerald-900/75 text-white px-1.5 py-0.5 rounded">Open Street Map</span>
                     </div>
                     <div class="basemap-details">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-slate-800">Global World Topo</span>
+                            <span id="world-topo-title" class="text-xs font-bold text-slate-800">Open Street Map</span>
                             <i class="fa-solid fa-circle-check text-sky-600 text-xs hidden check-icon"></i>
                         </div>
-                        <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Seamless global topo</p>
+                        <p id="world-topo-subtitle" class="text-[10px] text-slate-500 mt-0.5 leading-tight">Seamless global topo</p>
                         <div onclick="event.stopPropagation()" class="mt-1.5 pt-1.5 border-t border-slate-100 space-y-1">
+                            <label class="flex items-center gap-1.5 text-[10px] font-medium text-slate-600 cursor-pointer">
+                                <input type="checkbox" id="toggle-world-osm" checked onchange="updateWorldTopoSubLayers()" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
+                                OpenStreetMap
+                            </label>
                             <label class="flex items-center gap-1.5 text-[10px] font-medium text-slate-600 cursor-pointer">
                                 <input type="checkbox" id="toggle-world-usgs" onchange="updateWorldTopoSubLayers()" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
                                 🇺🇸 US Quad Topographic
-                            </label>
-                            <label class="flex items-center gap-1.5 text-[10px] font-medium text-slate-600 cursor-pointer">
-                                <input type="checkbox" id="toggle-world-osm" onchange="updateWorldTopoSubLayers()" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
-                                OpenStreetMap
                             </label>
                         </div>
                     </div>
@@ -678,6 +690,167 @@
                     checkbox.click();
                 }
             });
+        })();
+
+
+        (function initWorldTopoAndAirportDefaults() {
+            const osmChk = document.getElementById('toggle-world-osm');
+            const usgsChk = document.getElementById('toggle-world-usgs');
+            const worldTopoCard = document.getElementById('btn-worldTopo');
+            const titleEl = document.getElementById('world-topo-title');
+            const thumbBadgeEl = document.getElementById('world-topo-thumb-badge');
+            const subtitleEl = document.getElementById('world-topo-subtitle');
+            const floatingLabelEl = document.getElementById('floating-layer-label');
+            const airportLabelsChk = document.getElementById('toggle-airport-labels');
+            const openFlightsChk = document.getElementById('toggle-openflights');
+
+            function syncWorldTopoLabels() {
+                const osmOn = !!(osmChk && osmChk.checked);
+                const usgsOn = !!(usgsChk && usgsChk.checked);
+                const baseTitle = osmOn ? 'Open Street Map' : '2020 Street Map';
+                const subText = usgsOn ? '+ US Quad Topographic' : 'Seamless global topo';
+
+                if (titleEl) titleEl.textContent = baseTitle;
+                if (thumbBadgeEl) thumbBadgeEl.textContent = baseTitle;
+                if (subtitleEl) subtitleEl.textContent = subText;
+
+                if (floatingLabelEl && worldTopoCard && worldTopoCard.classList.contains('active-basemap')) {
+                    floatingLabelEl.textContent = usgsOn ? `${baseTitle} + US Quad Topographic` : baseTitle;
+                }
+            }
+
+            if (osmChk) {
+                osmChk.addEventListener('change', () => {
+                    syncWorldTopoLabels();
+                    requestAnimationFrame(syncWorldTopoLabels);
+                });
+            }
+            if (usgsChk) {
+                usgsChk.addEventListener('change', () => {
+                    syncWorldTopoLabels();
+                    requestAnimationFrame(syncWorldTopoLabels);
+                });
+            }
+
+            if (worldTopoCard) {
+                worldTopoCard.addEventListener('click', () => {
+                    requestAnimationFrame(syncWorldTopoLabels);
+                });
+                const cardObserver = new MutationObserver(() => {
+                    requestAnimationFrame(syncWorldTopoLabels);
+                });
+                cardObserver.observe(worldTopoCard, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            if (openFlightsChk && airportLabelsChk) {
+                openFlightsChk.addEventListener('change', () => {
+                    if (openFlightsChk.checked && airportLabelsChk.checked && typeof toggleAirportLabels === 'function') {
+                        setTimeout(() => {
+                            try { toggleAirportLabels(true); } catch (_) {}
+                        }, 0);
+                    }
+                });
+            }
+
+            function syncInitialLayerStates() {
+                syncWorldTopoLabels();
+                if (typeof updateWorldTopoSubLayers === 'function') {
+                    try { updateWorldTopoSubLayers(); } catch (_) {}
+                }
+                if (airportLabelsChk && airportLabelsChk.checked && typeof toggleAirportLabels === 'function') {
+                    try { toggleAirportLabels(true); } catch (_) {}
+                }
+            }
+
+            syncWorldTopoLabels();
+
+            if (typeof map !== 'undefined' && map && typeof map.loaded === 'function') {
+                if (map.loaded()) {
+                    syncInitialLayerStates();
+                } else {
+                    map.once('load', syncInitialLayerStates);
+                }
+            } else {
+                window.addEventListener('load', syncInitialLayerStates, { once: true });
+            }
+        })();
+
+        (function initOverlayDateLabels() {
+            // Change this fallback if you want a fixed year shown (e.g. 'Jun 2025')
+            const OCEAN_CURRENTS_FALLBACK_DATE = 'June';
+
+            // 1. Satellites & Orbits — reads generatedAt written by opensatellites_data_BUILD.py
+            const satEl = document.getElementById('satellites-date-label');
+            const satRaw = window.SATELLITES_DATA && window.SATELLITES_DATA.generatedAt;
+            if (satEl && satRaw) {
+                const datePart = String(satRaw).split(' ')[0]; // "YYYY-MM-DD"
+                satEl.textContent = `(${datePart})`;
+                satEl.title = `CelesTrak TLE snapshot: ${satRaw}`;
+            }
+
+            // 2. Global Ocean Currents — populated from window.OCEAN_CURRENTS_DATA
+            const oceanEl = document.getElementById('oceancurrents-date-label');
+            const oceanModeEl = document.getElementById('oceancurrents-mode-info');
+            const oceanData = window.OCEAN_CURRENTS_DATA || null;
+
+            if (oceanData) {
+                const sourceStr = String(oceanData.source || '');
+                const seasonStr = String((oceanData.seasons && oceanData.seasons.summer) || '');
+
+                // Resolve YYYY-MM-DD from explicit date field, NetCDF filename in source, or season label
+                let isoDate = oceanData.date ? String(oceanData.date).trim() : '';
+                if (!isoDate) {
+                    const mCompact = sourceStr.match(/(19\d{2}|20\d{2})(\d{2})(\d{2})/);
+                    if (mCompact) isoDate = `${mCompact[1]}-${mCompact[2]}-${mCompact[3]}`;
+                }
+                if (!isoDate) {
+                    const mIso = seasonStr.match(/(19\d{2}|20\d{2})-(\d{2})-(\d{2})/);
+                    if (mIso) isoDate = `${mIso[1]}-${mIso[2]}-${mIso[3]}`;
+                }
+
+                if (oceanEl && isoDate) {
+                    oceanEl.textContent = `(${isoDate})`;
+                    oceanEl.title = sourceStr || `NASA OSCAR snapshot: ${isoDate}`;
+                }
+
+                if (oceanModeEl) {
+                    const labelText = seasonStr || (isoDate ? `NASA OSCAR (${isoDate})` : sourceStr);
+                    if (labelText) {
+                        oceanModeEl.innerHTML = '';
+                        oceanModeEl.append('Period: ');
+                        const b = document.createElement('b');
+                        b.className = 'text-slate-700';
+                        b.textContent = labelText;
+                        oceanModeEl.appendChild(b);
+                    }
+                }
+            }
+            // 3. Global Cloud Cover — updates to current UTC date when toggled on or refreshed
+            const cloudsEl = document.getElementById('clouds-date-label');
+            const cloudsChk = document.getElementById('toggle-clouds');
+            const cloudsRefreshBtn = document.querySelector('button[onclick="refreshCloudsLayer()"]');
+
+            function updateCloudsDateLabel(isActive) {
+                if (!cloudsEl) return;
+                if (!isActive) {
+                    cloudsEl.textContent = '(Live)';
+                    cloudsEl.title = 'Near real-time EUMETSAT satellite cloud imagery';
+                    return;
+                }
+                const now = new Date();
+                const isoDate = now.toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+                const isoUtc = now.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+                cloudsEl.textContent = `(${isoDate})`;
+                cloudsEl.title = `Live cloud imagery fetched ${isoUtc}`;
+            }
+
+            if (cloudsChk) {
+                cloudsChk.addEventListener('change', () => updateCloudsDateLabel(cloudsChk.checked));
+                updateCloudsDateLabel(cloudsChk.checked);
+            }
+            if (cloudsRefreshBtn) {
+                cloudsRefreshBtn.addEventListener('click', () => updateCloudsDateLabel(true));
+            }
         })();
 
         (function applyBaseLayerFromQuery() {
