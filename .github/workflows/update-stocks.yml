@@ -24,12 +24,23 @@ jobs:
       - name: Install dependencies
         run: pip install --upgrade yfinance curl_cffi pandas
 
-      - name: Fetch market data
-        run: python update_market_data.py --fast
-
-      - name: Commit updated market_data.js
+      - name: Fetch market data and commit
         run: |
+          SCRIPT=$(find . -maxdepth 4 -name "update_market_data.py" -print -quit)
+          SEED=$(find . -maxdepth 4 -name "stockprice.js" -print -quit)
+          if [ -z "$SCRIPT" ]; then
+            echo "Error: update_market_data.py not found in repository."
+            exit 1
+          fi
+          if [ -z "$SEED" ]; then
+            echo "Error: stockprice.js not found in repository."
+            exit 1
+          fi
+          DATA_DIR=$(dirname "$SEED")
+          echo "Running $SCRIPT -> $DATA_DIR/market_data.js"
+          python "$SCRIPT" --fast --input "$SEED" --output "$DATA_DIR/market_data.js"
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add market_data.js
+          git add "$DATA_DIR/market_data.js"
           git diff --staged --quiet || (git commit -m "Auto-update market_data.js" && git push)
