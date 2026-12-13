@@ -797,9 +797,12 @@ function renderAll() {
   const pillsRoot = document.getElementById("jump-pills");
   const groupsRoot = document.getElementById("groups-root");
   const subtitle = document.getElementById("summary-subtitle");
-  const updatedTag = typeof MARKET_DATA_UPDATED === "string"
-    ? `Updated ${MARKET_DATA_UPDATED}`
-    : "Reference snapshot";
+  const updatedText = typeof MARKET_DATA_UPDATED === "string" && MARKET_DATA_UPDATED.trim()
+    ? MARKET_DATA_UPDATED
+    : "Dec 2026 (static)";
+  const updatedTag = `Updated ${updatedText}`;
+  const updatedBadge = document.getElementById("last-updated-badge");
+  if (updatedBadge) updatedBadge.textContent = `🕒 ${updatedTag}`;
 
   if (DATA_STOCKS.length === 0 && DATA_FUNDS.length === 0) {
     pillsRoot.innerHTML = "";
