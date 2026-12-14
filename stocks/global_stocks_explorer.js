@@ -1,15 +1,16 @@
-/* Global Major Stocks & Funds Explorer — App Logic (reads STOCKS & FUNDS from market_data.js) */
+/* WEEKEND Stocks & Funds Explorer — App Logic (reads STOCKS & FUNDS from market_data.js) */
 
 const DATA_STOCKS = typeof STOCKS !== "undefined" && Array.isArray(STOCKS) ? STOCKS : [];
 const DATA_FUNDS = typeof FUNDS !== "undefined" && Array.isArray(FUNDS) ? FUNDS : [];
+const VALUE_TRAP_DROP_PCT = -25; // Show ⚠️ value-trap warning at or below -25% off 52W high
 
 // --- Tab & Sort Configs per Asset Mode ---
 const MODE_CONFIG = {
   stocks: {
-    title: "📈 Global Major Stocks Explorer",
+    title: "📈 WEEKEND Stocks Explorer",
     searchPlaceholder: "Filter ticker, company, sector, theme...",
-    legendHtml: "<span>Name in</span> <strong>Cyan</strong> <span>= P/E &gt; 30</span>",
-    footerText: "Click any stock row for the right-hand chart & research links panel, or switch to Cards view for inline links. Click ★ to save to Watchlist.",
+    legendHtml: "<span>Name in</span> <strong>Red</strong> <span>= P/E &gt; 30</span>",
+    footerText: "Click any column header to sort, or click a stock row for charts, Buy button, and research links. Switch to Cards view for inline Buy & links.",
     tabs: [
       { id: "sector", label: "🏢 Sector / Industry" },
       { id: "cap", label: "💰 Market Cap" },
@@ -23,6 +24,7 @@ const MODE_CONFIG = {
       { value: "ytd_desc", label: "Sort: YTD Return (High → Low)" },
       { value: "chg_desc", label: "Sort: 1D Change (High → Low)" },
       { value: "range_desc", label: "Sort: 52W Position (Near High)" },
+      { value: "offhi_asc", label: "Sort: Off 52W Hi (Biggest Drop)" },
       { value: "pe_desc", label: "Sort: P/E Ratio (High → Low)" },
       { value: "pe_asc", label: "Sort: P/E Ratio (Low → High)" },
       { value: "div_desc", label: "Sort: Div Yield (High → Low)" },
@@ -32,10 +34,10 @@ const MODE_CONFIG = {
     ]
   },
   funds: {
-    title: "🏦 Mutual Funds & ETFs Explorer",
+    title: "🏦 WEEKEND Mutual Funds & ETFs Explorer",
     searchPlaceholder: "Filter ticker, fund name, family, category...",
-    legendHtml: "<span>Name in</span> <strong>Cyan</strong> <span>= Expense &gt; 0.30%</span>",
-    footerText: "Mutual Funds (MF · NAV) settle once daily after market close; ETFs trade intraday. Click any row for charts & Morningstar/Yahoo links, or switch to Cards view.",
+    legendHtml: "<span>Name in</span> <strong>Red</strong> <span>= Expense &gt; 0.10%</span>",
+    footerText: "Click any column header to sort. Mutual Funds (MF · NAV) settle once daily after market close; ETFs trade intraday.",
     tabs: [
       { id: "category", label: "📂 Category" },
       { id: "family", label: "🏛️ Fund Family" },
@@ -51,9 +53,113 @@ const MODE_CONFIG = {
       { value: "ytd_desc", label: "Sort: YTD Return (High → Low)" },
       { value: "yld_desc", label: "Sort: Yield (High → Low)" },
       { value: "range_desc", label: "Sort: 52W Position (Near High)" },
+      { value: "offhi_asc", label: "Sort: Off 52W Hi (Biggest Drop)" },
       { value: "price_desc", label: "Sort: NAV / Price (High → Low)" },
       { value: "name_asc", label: "Sort: Name (A → Z)" }
     ]
+  }
+};
+
+// Default direction & human label for clickable column headers
+const SORT_META = {
+  ticker: { label: "Ticker", defaultDir: "asc", ascText: "A → Z", descText: "Z → A" },
+  name:   { label: "Name", defaultDir: "asc", ascText: "A → Z", descText: "Z → A" },
+  price:  { label: "Price", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  chg:    { label: "1D Change", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  ytd:    { label: "YTD Return", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  cap:    { label: "Market Cap", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  aum:    { label: "AUM", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  pe:     { label: "P/E Ratio", defaultDir: "asc", ascText: "Low → High", descText: "High → Low" },
+  er:     { label: "Expense Fee", defaultDir: "asc", ascText: "Low → High", descText: "High → Low" },
+  div:    { label: "Div Yield", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  yld:    { label: "Yield", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  beta:   { label: "Beta", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  hold:   { label: "Holdings", defaultDir: "desc", ascText: "Low → High", descText: "High → Low" },
+  range:  { label: "52W Position", defaultDir: "desc", ascText: "Near Low", descText: "Near High" },
+  offhi:  { label: "Off 52W Hi", defaultDir: "asc", ascText: "Biggest Drop", descText: "Nearest High" }
+};
+
+// --- Column Header Help Bubbles ---
+const FIELD_HELP = {
+  price: {
+    title: "Price",
+    text: "Latest share price (or last market close). Click header to sort; click row for chart and Buy option."
+  },
+  chg: {
+    title: "1D % (1-Day Change)",
+    text: "Percentage price change during the most recent trading session compared to the prior close."
+  },
+  ytd: {
+    title: "YTD % (Year-to-Date Return)",
+    text: "Percentage price change from the start of the current calendar year through the latest close."
+  },
+  cap: {
+    title: "Mkt Cap (Market Capitalization)",
+    text: "Total market value of all outstanding shares (Share Price × Shares Outstanding). Mega Cap ≥ $200B."
+  },
+  pe: {
+    title: "P/E (Price-to-Earnings Ratio)",
+    text: "Share price divided by trailing 12-month earnings per share. Names turn Red when P/E > 30; N/A means negative earnings."
+  },
+  div: {
+    title: "Div % (Dividend Yield)",
+    text: "Annual cash dividends paid per share divided by the current share price. '—' means no regular dividend."
+  },
+  beta: {
+    title: "Beta (Market Volatility)",
+    text: "How sharply a stock moves compared to the S&P 500 (1.00). Below 1.00 is calmer/defensive; above 1.00 swings more than the market."
+  },
+  range52: {
+    title: "52W Range (52-Week Low – High)",
+    text: "Lowest and highest prices over the past year. The dot shows where today's price sits inside that range."
+  },
+  offHigh: {
+    title: "Off 52W Hi (% Below 52-Week High)",
+    text: "How far today's price has fallen from its 52-week peak: (Price − 52W High) ÷ 52W High. Amber = -10% to -20% (correction); Red = -20%+ (bear drawdown)."
+  },
+  trend: {
+    title: "Trend (1-Year Sparkline)",
+    text: "Mini 1-year price curve colored green for positive YTD returns and red for negative YTD returns."
+  },
+  nav: {
+    title: "NAV / Price",
+    text: "ETFs trade intraday at live market price; Mutual Funds (MF) settle once daily after the 4:00 PM ET close at Net Asset Value (NAV)."
+  },
+  expense: {
+    title: "Expense Fee (Annual Expense Ratio)",
+    text: "Annual percentage deducted automatically from fund assets (also shown per $10,000 invested). Names turn Red when Expense > 0.10%."
+  },
+  yield: {
+    title: "Yield & Payout Frequency",
+    text: "Trailing 12-month dividend or interest yield, plus distribution schedule (Mo = Monthly, Qtr = Quarterly, Semi = Semi-Annual, Ann = Annual)."
+  },
+  aum: {
+    title: "AUM (Assets Under Management)",
+    text: "Total dollar value of all investor assets held inside the fund. Larger AUM generally means tighter spreads and lower closure risk."
+  },
+  holdings: {
+    title: "Holdings",
+    text: "Approximate number of individual stocks, bonds, or underlying funds inside the portfolio (higher = broader diversification)."
+  },
+  dist_mf: {
+    title: "⚠️ Mutual Fund Distribution Quirk",
+    text: "Mutual funds must distribute realized capital gains and dividends (often in December). On the ex-date, NAV drops dollar-for-dollar by the payout—even when total return is flat or positive—so price-only drop off the 52W high can look steeper than your actual return."
+  },
+  dist_covered_call: {
+    title: "⚠️ Covered-Call / Option Income Quirk",
+    text: "Option-income ETFs pay high monthly cash distributions and cap upside during rallies. Because payouts come out of share price, price-only drawdown off the 52W high understates total return when distributions are included."
+  },
+  dist_high_yield: {
+    title: "⚠️ High-Yield Distribution Quirk",
+    text: "High-yield equity, bond, and T-bill ETFs return a large share of gains as cash distributions. Share price drops on each ex-dividend date, making price-only drop off the 52W high look worse than total return."
+  },
+  value_trap_stock: {
+    title: "⚠️ Large Drop — Value Trap Warning",
+    text: "Down 25%+ from its 52-week high. A steep drop can make trailing P/E look cheap and inflate dividend yield purely because price fell. Check whether earnings guidance, revenue, or margins are deteriorating before treating this as a bargain."
+  },
+  value_trap_fund: {
+    title: "⚠️ Large Drawdown Warning",
+    text: "Down 25%+ from its 52-week high. Check whether this reflects a cyclical sector pullback, structural underperformance, or a large capital-gains distribution before buying the dip."
   }
 };
 
@@ -110,6 +216,62 @@ function getActiveSortBy() {
 function setActiveSortBy(val) {
   if (state.assetMode === "funds") state.fundSortBy = val;
   else state.stockSortBy = val;
+}
+
+function parseSortSpec(spec) {
+  const idx = String(spec || "").lastIndexOf("_");
+  if (idx === -1) return { field: "cap", dir: "desc" };
+  return { field: spec.slice(0, idx), dir: spec.slice(idx + 1) };
+}
+
+function toggleColumnSort(field) {
+  const cur = parseSortSpec(getActiveSortBy());
+  const meta = SORT_META[field] || { defaultDir: "desc" };
+  const nextDir = cur.field === field
+    ? (cur.dir === "asc" ? "desc" : "asc")
+    : meta.defaultDir;
+  setActiveSortBy(`${field}_${nextDir}`);
+  syncSortDropdown();
+  renderAll();
+}
+
+function syncSortDropdown() {
+  const cfg = MODE_CONFIG[state.assetMode];
+  const sortEl = document.getElementById("sort-select");
+  if (!sortEl) return;
+
+  const curSort = getActiveSortBy();
+  const optionsHtml = cfg.sorts.map((opt) =>
+    `<option value="${opt.value}" ${curSort === opt.value ? "selected" : ""}>${opt.label}</option>`
+  );
+
+  // If user clicked a header direction not in the preset dropdown, add a matching temporary option
+  if (!cfg.sorts.some((opt) => opt.value === curSort)) {
+    const { field, dir } = parseSortSpec(curSort);
+    const meta = SORT_META[field];
+    const dirLabel = meta ? (dir === "asc" ? meta.ascText : meta.descText) : dir.toUpperCase();
+    const fieldLabel = meta ? meta.label : field;
+    optionsHtml.unshift(`<option value="${escapeHtml(curSort)}" selected>Sort: ${escapeHtml(fieldLabel)} (${escapeHtml(dirLabel)})</option>`);
+  }
+
+  sortEl.innerHTML = optionsHtml.join("");
+}
+
+function sortThAttrs(field, extraClasses = "", helpKey = "") {
+  const { field: activeField, dir } = parseSortSpec(getActiveSortBy());
+  const isSorted = activeField === field;
+  const classes = [extraClasses, "sort-th", helpKey ? "help-th" : "", isSorted ? "sorted" : ""]
+    .filter(Boolean)
+    .join(" ");
+  const helpAttr = helpKey ? ` data-help="${helpKey}"` : "";
+  const ariaSort = isSorted ? ` aria-sort="${dir === "asc" ? "ascending" : "descending"}"` : "";
+  return `class="${classes}" data-sort="${field}"${helpAttr}${ariaSort}`;
+}
+
+function sortArrowHtml(field) {
+  const { field: activeField, dir } = parseSortSpec(getActiveSortBy());
+  if (activeField !== field) return "";
+  return `<span class="sort-arrow">${dir === "asc" ? "▲" : "▼"}</span>`;
 }
 
 function saveWatchlist(mode = state.assetMode) {
@@ -176,12 +338,17 @@ function formatSignedPct(val, decimals = 1) {
   return (val >= 0 ? "+" : "") + val.toFixed(decimals) + "%";
 }
 
+function parseHoldingsCount(holdStr) {
+  const num = parseFloat(String(holdStr || "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(num) ? num : -1;
+}
+
 function isHighPE(stock) {
   return typeof stock.pe === "number" && stock.pe > 30;
 }
 
 function isHighER(fund) {
-  return typeof fund.er === "number" && fund.er > 0.30;
+  return typeof fund.er === "number" && fund.er > 0.10;
 }
 
 function getRangePct(item) {
@@ -210,6 +377,45 @@ function renderRangeBar(item) {
   `;
 }
 
+function getOffHighPct(item) {
+  if (typeof item.price !== "number" || typeof item.hi !== "number" || item.hi <= 0) return null;
+  if (typeof item.lo === "number" && item.hi <= item.lo) return 0;
+  const pct = ((item.price - item.hi) / item.hi) * 100;
+  return pct > 0 ? 0 : pct;
+}
+
+function getFundDistQuirk(f) {
+  if (f.category === "Option Income / Covered Call") return "dist_covered_call";
+  if (f.type === "Mutual Fund" && f.mgmt !== "Money Market") return "dist_mf";
+  if (f.type === "ETF" && typeof f.yld === "number" && f.yld >= 4.0) return "dist_high_yield";
+  return null;
+}
+
+function renderOffHighCell(item, isFund = false) {
+  const off = getOffHighPct(item);
+  if (off === null) return "—";
+
+  let cls = "off-hi-mild";
+  if (off <= -20) cls = "off-hi-deep";
+  else if (off <= -10) cls = "off-hi-warn";
+
+  const label = Math.abs(off) < 0.05 ? "0.0%" : `${off.toFixed(1)}%`;
+  const isDeepDrop = off <= VALUE_TRAP_DROP_PCT;
+  const quirkKey = isFund ? getFundDistQuirk(item) : null;
+
+  let iconHtml = "";
+  if (isDeepDrop && quirkKey) {
+    iconHtml = `<span class="trap-warn" data-help="${quirkKey}" data-help-extra="value_trap_fund" aria-label="Drawdown and distribution warning">⚠️</span>`;
+  } else if (isDeepDrop) {
+    const trapKey = isFund ? "value_trap_fund" : "value_trap_stock";
+    iconHtml = `<span class="trap-warn" data-help="${trapKey}" aria-label="Value trap warning">⚠️</span>`;
+  } else if (quirkKey) {
+    iconHtml = `<span class="trap-warn" data-help="${quirkKey}" aria-label="Distribution quirk note">⚠️</span>`;
+  }
+
+  return `<span class="off-hi-wrap">${iconHtml}<span class="${cls}">${label}</span></span>`;
+}
+
 // Uses real 1Y sparkline points from market_data.js when available; falls back to modeled curve
 function renderSparkline(item, width = 82, height = 24) {
   const padY = 3;
@@ -218,7 +424,6 @@ function renderSparkline(item, width = 82, height = 24) {
   const usableH = height - padY * 2;
   const color = item.ytd > 0.5 ? "var(--positive)" : (item.ytd < -0.5 ? "var(--negative)" : "var(--text-muted)");
 
-  // 1. Real historical sparkline points from update_market_data.py
   if (Array.isArray(item.spark) && item.spark.length >= 2) {
     const pts = item.spark;
     const minP = Math.min(...pts);
@@ -250,7 +455,6 @@ function renderSparkline(item, width = 82, height = 24) {
     `;
   }
 
-  // 2. Fallback deterministic curve if item.spark is not populated
   if (Math.abs(item.hi - item.lo) < 0.02) {
     const midY = (height / 2).toFixed(1);
     return `
@@ -333,6 +537,7 @@ function getStockLinks(s) {
     yahoo: `https://finance.yahoo.com/quote/${encodeURIComponent(yahooSym)}`,
     google: `https://www.google.com/finance/quote/${encodeURIComponent(s.ticker)}:${encodeURIComponent(gfExch)}`,
     tradingview: `https://www.tradingview.com/symbols/${encodeURIComponent(s.tv)}/`,
+    morningstar: `https://www.morningstar.com/search?query=${encodeURIComponent(s.ticker)}`,
     seekingalpha: `https://seekingalpha.com/symbol/${encodeURIComponent(s.ticker)}`,
     finviz: s.exchange === "NYSE" || s.exchange === "NASDAQ"
       ? `https://finviz.com/quote.ashx?t=${encodeURIComponent(finvizSym)}`
@@ -414,35 +619,40 @@ function getSubgroupLabel(item) {
 
 function sortItems(list) {
   const arr = [...list];
-  const by = getActiveSortBy();
+  const { field, dir } = parseSortSpec(getActiveSortBy());
+  const mult = dir === "asc" ? 1 : -1;
 
-  if (state.assetMode === "stocks") {
-    arr.sort((a, b) => {
-      if (by === "cap_desc") return (b.capB ?? 0) - (a.capB ?? 0);
-      if (by === "ytd_desc") return (b.ytd ?? -9999) - (a.ytd ?? -9999);
-      if (by === "chg_desc") return (b.chg ?? -9999) - (a.chg ?? -9999);
-      if (by === "range_desc") return getRangePct(b) - getRangePct(a);
-      if (by === "pe_desc") return (b.pe ?? -1) - (a.pe ?? -1);
-      if (by === "pe_asc") return (a.pe ?? 999999) - (b.pe ?? 999999);
-      if (by === "div_desc") return (b.div ?? 0) - (a.div ?? 0);
-      if (by === "beta_desc") return (b.beta ?? 0) - (a.beta ?? 0);
-      if (by === "price_desc") return (b.price ?? 0) - (a.price ?? 0);
-      if (by === "name_asc") return a.name.localeCompare(b.name);
-      return 0;
-    });
-  } else {
-    arr.sort((a, b) => {
-      if (by === "aum_desc") return (b.aumB ?? 0) - (a.aumB ?? 0);
-      if (by === "er_asc") return (a.er ?? 99) - (b.er ?? 99) || (b.aumB ?? 0) - (a.aumB ?? 0);
-      if (by === "er_desc") return (b.er ?? -1) - (a.er ?? -1) || (b.aumB ?? 0) - (a.aumB ?? 0);
-      if (by === "ytd_desc") return (b.ytd ?? -9999) - (a.ytd ?? -9999);
-      if (by === "yld_desc") return (b.yld ?? 0) - (a.yld ?? 0);
-      if (by === "range_desc") return getRangePct(b) - getRangePct(a);
-      if (by === "price_desc") return (b.price ?? 0) - (a.price ?? 0);
-      if (by === "name_asc") return a.name.localeCompare(b.name);
-      return 0;
-    });
-  }
+  arr.sort((a, b) => {
+    if (field === "ticker") return mult * a.ticker.localeCompare(b.ticker);
+    if (field === "name") return mult * a.name.localeCompare(b.name);
+    if (field === "price") return mult * ((a.price ?? 0) - (b.price ?? 0));
+    if (field === "ytd") return mult * ((a.ytd ?? -9999) - (b.ytd ?? -9999));
+    if (field === "range") return mult * (getRangePct(a) - getRangePct(b));
+    if (field === "offhi") return mult * ((getOffHighPct(a) ?? 999) - (getOffHighPct(b) ?? 999));
+
+    if (state.assetMode === "stocks") {
+      if (field === "cap") return mult * ((a.capB ?? 0) - (b.capB ?? 0));
+      if (field === "chg") return mult * ((a.chg ?? -9999) - (b.chg ?? -9999));
+      if (field === "pe") {
+        // Always push N/A (null) P/E rows to the bottom regardless of asc/desc
+        const aNull = typeof a.pe !== "number";
+        const bNull = typeof b.pe !== "number";
+        if (aNull && bNull) return 0;
+        if (aNull) return 1;
+        if (bNull) return -1;
+        return mult * (a.pe - b.pe);
+      }
+      if (field === "div") return mult * ((a.div ?? 0) - (b.div ?? 0));
+      if (field === "beta") return mult * ((a.beta ?? -1) - (b.beta ?? -1));
+    } else {
+      if (field === "aum") return mult * ((a.aumB ?? 0) - (b.aumB ?? 0));
+      if (field === "er") return mult * ((a.er ?? 99) - (b.er ?? 99)) || (b.aumB ?? 0) - (a.aumB ?? 0);
+      if (field === "yld") return mult * ((a.yld ?? 0) - (b.yld ?? 0));
+      if (field === "hold") return mult * (parseHoldingsCount(a.hold) - parseHoldingsCount(b.hold));
+    }
+    return 0;
+  });
+
   return arr;
 }
 
@@ -516,6 +726,7 @@ function renderModeChrome() {
   const watchlistSize = getActiveWatchlist().size;
 
   document.getElementById("page-title").textContent = cfg.title;
+  document.title = cfg.title.replace(/^[^\w]+/, "");
   document.getElementById("cyan-legend").innerHTML = cfg.legendHtml;
   document.getElementById("search-input").placeholder = cfg.searchPlaceholder;
   document.getElementById("footer-note").textContent = cfg.footerText;
@@ -527,11 +738,7 @@ function renderModeChrome() {
     </button>
   `).join("");
 
-  const sortEl = document.getElementById("sort-select");
-  const curSort = getActiveSortBy();
-  sortEl.innerHTML = cfg.sorts.map((opt) => `
-    <option value="${opt.value}" ${curSort === opt.value ? "selected" : ""}>${opt.label}</option>
-  `).join("");
+  syncSortDropdown();
 
   const fetchBtn = document.getElementById("btn-fetch-live");
   fetchBtn.textContent = state.assetMode === "funds" ? "🔄 Refresh Live ETF Quotes" : "🔄 Refresh US Quotes";
@@ -582,6 +789,7 @@ function renderStocksTable(items) {
         <td class="num">${s.div > 0 ? s.div.toFixed(2) + "%" : "—"}</td>
         <td class="num">${typeof s.beta === "number" ? s.beta.toFixed(2) : "—"}</td>
         <td>${renderRangeBar(s)}</td>
+        <td class="num">${renderOffHighCell(s, false)}</td>
         <td class="trend-cell">${renderSparkline(s)}</td>
       </tr>
     `;
@@ -593,17 +801,18 @@ function renderStocksTable(items) {
         <thead>
           <tr>
             <th class="col-star" title="Watchlist">★</th>
-            <th>Ticker</th>
-            <th>Company &amp; Subgroup</th>
-            <th class="num">Price</th>
-            <th class="num">1D %</th>
-            <th class="num">YTD %</th>
-            <th class="num">Mkt Cap</th>
-            <th class="num">P/E</th>
-            <th class="num">Div %</th>
-            <th class="num" title="5-Year Monthly Beta vs S&P 500">Beta</th>
-            <th>52W Range</th>
-            <th class="center">Trend</th>
+            <th ${sortThAttrs("ticker")}><span>Ticker</span>${sortArrowHtml("ticker")}</th>
+            <th ${sortThAttrs("name")}><span>Company &amp; Subgroup</span>${sortArrowHtml("name")}</th>
+            <th ${sortThAttrs("price", "num", "price")}><span>Price</span>${sortArrowHtml("price")}</th>
+            <th ${sortThAttrs("chg", "num", "chg")}><span>1D %</span>${sortArrowHtml("chg")}</th>
+            <th ${sortThAttrs("ytd", "num", "ytd")}><span>YTD %</span>${sortArrowHtml("ytd")}</th>
+            <th ${sortThAttrs("cap", "num", "cap")}><span>Mkt Cap</span>${sortArrowHtml("cap")}</th>
+            <th ${sortThAttrs("pe", "num", "pe")}><span>P/E</span>${sortArrowHtml("pe")}</th>
+            <th ${sortThAttrs("div", "num", "div")}><span>Div %</span>${sortArrowHtml("div")}</th>
+            <th ${sortThAttrs("beta", "num", "beta")}><span>Beta</span>${sortArrowHtml("beta")}</th>
+            <th ${sortThAttrs("range", "", "range52")}><span>52W Range</span>${sortArrowHtml("range")}</th>
+            <th ${sortThAttrs("offhi", "num", "offHigh")}><span>Off 52W Hi</span>${sortArrowHtml("offhi")}</th>
+            <th class="center help-th" data-help="trend"><span>Trend</span></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -653,11 +862,14 @@ function renderStocksCards(items) {
         </div>
 
         <div class="card-links">
+          <button type="button" class="mini-link buy-mini-btn" data-buy-ticker="${escapeHtml(s.ticker)}" data-buy-mode="stocks">Buy</button>
           <a class="mini-link" href="${links.yahoo}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Yahoo</a>
           <a class="mini-link" href="${links.google}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Google</a>
-          <a class="mini-link" href="${links.tradingview}" target="_blank" rel="noopener noreferrer" data-ext-link="1">TradingView</a>
+          <a class="mini-link" href="${links.tradingview}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Trading</a>
+          <a class="mini-link" href="${links.morningstar}" target="_blank" rel="noopener noreferrer" data-ext-link="1">M★</a>
+          <a class="mini-link" href="${links.finviz || "https://finviz.com"}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Finviz</a>
           <a class="mini-link" href="${links.news}" target="_blank" rel="noopener noreferrer" data-ext-link="1">News</a>
-          ${links.ir ? `<a class="mini-link" href="${links.ir}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Official</a>` : ""}
+          ${links.ir ? `<a class="mini-link buy-mini-btn" href="${links.ir}" target="_blank" rel="noopener noreferrer" data-ext-link="1">HOME</a>` : ""}
         </div>
       </article>
     `;
@@ -707,6 +919,7 @@ function renderFundsTable(items) {
         <td class="num">${formatCap(f.aumB)}</td>
         <td class="num">${escapeHtml(f.hold || "—")}</td>
         <td>${renderRangeBar(f)}</td>
+        <td class="num">${renderOffHighCell(f, true)}</td>
         <td class="trend-cell">${renderSparkline(f)}</td>
       </tr>
     `;
@@ -718,16 +931,17 @@ function renderFundsTable(items) {
         <thead>
           <tr>
             <th class="col-star" title="Watchlist">★</th>
-            <th>Ticker</th>
-            <th>Fund Name &amp; Strategy</th>
-            <th class="num">NAV / Price</th>
-            <th class="num" title="Annual Expense Ratio & Cost per $10,000 Invested">Expense Fee</th>
-            <th class="num">YTD %</th>
-            <th class="num" title="TTM Yield & Distribution Frequency">Yield</th>
-            <th class="num">AUM</th>
-            <th class="num">Holdings</th>
-            <th>52W Range</th>
-            <th class="center">Trend</th>
+            <th ${sortThAttrs("ticker")}><span>Ticker</span>${sortArrowHtml("ticker")}</th>
+            <th ${sortThAttrs("name")}><span>Fund Name &amp; Strategy</span>${sortArrowHtml("name")}</th>
+            <th ${sortThAttrs("price", "num", "nav")}><span>NAV / Price</span>${sortArrowHtml("price")}</th>
+            <th ${sortThAttrs("er", "num", "expense")}><span>Expense Fee</span>${sortArrowHtml("er")}</th>
+            <th ${sortThAttrs("ytd", "num", "ytd")}><span>YTD %</span>${sortArrowHtml("ytd")}</th>
+            <th ${sortThAttrs("yld", "num", "yield")}><span>Yield</span>${sortArrowHtml("yld")}</th>
+            <th ${sortThAttrs("aum", "num", "aum")}><span>AUM</span>${sortArrowHtml("aum")}</th>
+            <th ${sortThAttrs("hold", "num", "holdings")}><span>Holdings</span>${sortArrowHtml("hold")}</th>
+            <th ${sortThAttrs("range", "", "range52")}><span>52W Range</span>${sortArrowHtml("range")}</th>
+            <th ${sortThAttrs("offhi", "num", "offHigh")}><span>Off 52W Hi</span>${sortArrowHtml("offhi")}</th>
+            <th class="center help-th" data-help="trend"><span>Trend</span></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -776,10 +990,16 @@ function renderFundsCards(items) {
         </div>
 
         <div class="card-links">
+          <button type="button" class="mini-link buy-mini-btn" data-buy-ticker="${escapeHtml(f.ticker)}" data-buy-mode="funds">Buy</button>
           <a class="mini-link" href="${links.yahoo}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Yahoo</a>
-          <a class="mini-link" href="${links.morningstar}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Morningstar</a>
-          <a class="mini-link" href="${links.stockanalysis}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Holdings</a>
-          ${links.issuer ? `<a class="mini-link" href="${links.issuer}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Official</a>` : ""}
+          <a class="mini-link" href="${links.google}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Google</a>
+          ${links.tradingview
+            ? `<a class="mini-link" href="${links.tradingview}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Trading</a>`
+            : `<a class="mini-link" href="${links.yahooChart}" target="_blank" rel="noopener noreferrer" data-ext-link="1">NAV</a>`}
+          <a class="mini-link" href="${links.morningstar}" target="_blank" rel="noopener noreferrer" data-ext-link="1">M★</a>
+          <a class="mini-link" href="${links.finviz || "https://finviz.com"}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Finviz</a>
+          <a class="mini-link" href="${links.news}" target="_blank" rel="noopener noreferrer" data-ext-link="1">News</a>
+          ${links.issuer ? `<a class="mini-link buy-mini-btn" href="${links.issuer}" target="_blank" rel="noopener noreferrer" data-ext-link="1">HOME</a>` : ""}
         </div>
       </article>
     `;
@@ -914,6 +1134,54 @@ function toggleSingleGroup(collapseKey) {
   renderAll();
 }
 
+// --- Portfolio Bar inside Slide-Over Drawer ---
+function renderDrawerPortfolioBar(ticker, mode) {
+  const owned = window.PortfolioTracker ? window.PortfolioTracker.getOwnedSummary(ticker, mode) : null;
+  if (!owned) {
+    return `
+      <div class="pf-owned-bar">
+        <span style="color:var(--text-muted);">Not yet in your recorded purchases.</span>
+        <button type="button" class="btn btn-primary" id="drawer-buy-btn" style="padding:5px 12px;">＋ Buy ${escapeHtml(ticker)}</button>
+      </div>
+    `;
+  }
+  const gCls = owned.gainDollar >= 0 ? "pos" : "neg";
+  const sign = owned.gainDollar >= 0 ? "+" : "-";
+  const pctSign = owned.gainPct >= 0 ? "+" : "";
+  return `
+    <div class="pf-owned-bar">
+      <div>
+        <strong>Owned:</strong> ${owned.shares.toLocaleString("en-US", { maximumFractionDigits: 4 })} sh (${owned.count} ${owned.count === 1 ? "lot" : "lots"}) ·
+        Value <strong>${formatPrice(owned.value)}</strong>
+        (<span class="${gCls}">${sign}$${Math.abs(owned.gainDollar).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / ${pctSign}${owned.gainPct.toFixed(1)}%</span>)
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn" id="drawer-status-btn" style="padding:5px 10px;">💼 Status</button>
+        <button type="button" class="btn btn-primary" id="drawer-buy-btn" style="padding:5px 12px;">＋ Buy More</button>
+      </div>
+    </div>
+  `;
+}
+
+function bindDrawerPortfolioButtons(ticker, mode) {
+  const buyBtn = document.getElementById("drawer-buy-btn");
+  if (buyBtn) {
+    buyBtn.addEventListener("click", () => {
+      if (window.PortfolioTracker) {
+        window.PortfolioTracker.openBuyModal({ ticker, mode });
+      } else {
+        alert("portfolio_tracker.js is not loaded. Verify the file is in the same folder as global_stocks_explorer.html.");
+      }
+    });
+  }
+  const statusBtn = document.getElementById("drawer-status-btn");
+  if (statusBtn) {
+    statusBtn.addEventListener("click", () => {
+      if (window.PortfolioTracker) window.PortfolioTracker.openStatusModal();
+    });
+  }
+}
+
 // --- Slide-Over Research & Chart Drawer ---
 function openDrawer(ticker, mode = state.assetMode) {
   state.activeDrawer = { mode, ticker };
@@ -947,7 +1215,9 @@ function openStockDrawer(ticker) {
   `;
 
   document.getElementById("drawer-body").innerHTML = `
-    <div class="drawer-stats">
+    ${renderDrawerPortfolioBar(s.ticker, "stocks")}
+
+    <div class="drawer-stats drawer-stats--stocks">
       <div class="stat-tile"><span>Price</span><strong>${formatPrice(s.price)}</strong></div>
       <div class="stat-tile"><span>1D / YTD</span><strong><span class="${chgCls}">${formatSignedPct(s.chg, 2)}</span> · <span class="${ytdCls}">${formatSignedPct(s.ytd, 1)}</span></strong></div>
       <div class="stat-tile"><span>Market Cap</span><strong>${formatCap(s.capB)}</strong></div>
@@ -979,7 +1249,7 @@ function openStockDrawer(ticker) {
         <a class="drawer-link-btn" href="${links.seekingalpha}" target="_blank" rel="noopener noreferrer">📊 Seeking Alpha ↗</a>
         ${links.finviz ? `<a class="drawer-link-btn" href="${links.finviz}" target="_blank" rel="noopener noreferrer">🟢 Finviz ↗</a>` : ""}
         <a class="drawer-link-btn" href="${links.news}" target="_blank" rel="noopener noreferrer">📰 Latest News ↗</a>
-        ${links.ir ? `<a class="drawer-link-btn" href="${links.ir}" target="_blank" rel="noopener noreferrer">🏢 Investor Relations ↗</a>` : ""}
+        ${links.ir ? `<a class="drawer-link-btn" href="${links.ir}" target="_blank" rel="noopener noreferrer">🏢 HOME Investor Relations ↗</a>` : ""}
       </div>
     </div>
 
@@ -988,6 +1258,7 @@ function openStockDrawer(ticker) {
     </div>
   `;
 
+  bindDrawerPortfolioButtons(s.ticker, "stocks");
   document.getElementById("drawer-star-btn").addEventListener("click", () => {
     toggleWatchlist(s.ticker, "stocks");
     openStockDrawer(s.ticker);
@@ -1029,15 +1300,17 @@ function openFundDrawer(ticker) {
   `;
 
   document.getElementById("drawer-body").innerHTML = `
+    ${renderDrawerPortfolioBar(f.ticker, "funds")}
+
     <div style="font-size: 0.88rem; color: var(--text-main); background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; padding: 11px 13px;">
       ${escapeHtml(f.desc)}
     </div>
 
-    <div class="drawer-stats">
+    <div class="drawer-stats drawer-stats--funds">
       <div class="stat-tile"><span>${isMF ? "Ref. NAV" : "Ref. Price"}</span><strong>${formatPrice(f.price)}</strong></div>
-      <div class="stat-tile"><span>Expense Fee</span><strong class="${f.er === 0 ? "er-zero" : ""}" style="${highER ? "color: var(--pe-high);" : ""}">${formatER(f.er)} <span style="font-size:0.75rem;color:var(--text-muted);font-weight:500;">(${formatFeePer10k(f.er)})</span></strong></div>
+      <div class="stat-tile"><span>Expense Fee</span><strong class="${f.er === 0 ? "er-zero" : ""}" style="${highER ? "color: var(--pe-high);" : ""}">${formatER(f.er)} <span style="font-size:0.72rem;color:var(--text-muted);font-weight:500;">(${formatFeePer10k(f.er)})</span></strong></div>
       <div class="stat-tile"><span>YTD Return</span><strong class="${ytdCls}">${formatSignedPct(f.ytd, 1)}</strong></div>
-      <div class="stat-tile"><span>TTM Yield</span><strong>${f.yld > 0 ? f.yld.toFixed(2) + "%" : "—"} <span style="font-size:0.75rem;color:var(--text-muted);font-weight:500;">(${escapeHtml(f.freq)})</span></strong></div>
+      <div class="stat-tile"><span>TTM Yield</span><strong>${f.yld > 0 ? f.yld.toFixed(2) + "%" : "—"} <span style="font-size:0.72rem;color:var(--text-muted);font-weight:500;">(${escapeHtml(f.freq)})</span></strong></div>
       <div class="stat-tile"><span>AUM</span><strong>${formatCap(f.aumB)}</strong></div>
       <div class="stat-tile"><span>Holdings / Mgmt</span><strong>${escapeHtml(f.hold)} · ${escapeHtml(f.mgmt)}</strong></div>
     </div>
@@ -1073,6 +1346,7 @@ function openFundDrawer(ticker) {
     </div>
   `;
 
+  bindDrawerPortfolioButtons(f.ticker, "funds");
   document.getElementById("drawer-star-btn").addEventListener("click", () => {
     toggleWatchlist(f.ticker, "funds");
     openFundDrawer(f.ticker);
@@ -1176,6 +1450,62 @@ async function refreshLiveQuotes() {
   statusEl.textContent = `Live refresh complete: updated ${updated} ${state.assetMode === "funds" ? "ETFs" : "US stocks"} (${new Date().toLocaleTimeString()}).`;
 }
 
+// --- Floating Column Header Help Bubble ---
+function initHelpBubble() {
+  const bubble = document.createElement("div");
+  bubble.id = "col-help-bubble";
+  bubble.className = "help-bubble";
+  bubble.setAttribute("role", "tooltip");
+  document.body.appendChild(bubble);
+
+  let activeTh = null;
+
+  function showBubble(th) {
+    const info = FIELD_HELP[th.dataset.help];
+    if (!info) return;
+    const extra = th.dataset.helpExtra ? FIELD_HELP[th.dataset.helpExtra] : null;
+    bubble.innerHTML = extra
+      ? `<strong>${escapeHtml(info.title)}</strong>${escapeHtml(info.text)}<hr style="border:none;border-top:1px solid var(--border);margin:6px 0;"><strong>${escapeHtml(extra.title)}</strong>${escapeHtml(extra.text)}`
+      : `<strong>${escapeHtml(info.title)}</strong>${escapeHtml(info.text)}`;
+    bubble.classList.add("visible");
+
+    const rect = th.getBoundingClientRect();
+    const bRect = bubble.getBoundingClientRect();
+    let left = rect.left + rect.width / 2 - bRect.width / 2;
+    left = Math.max(10, Math.min(left, window.innerWidth - bRect.width - 10));
+
+    let top = rect.top - bRect.height - 10;
+    if (top < 10) top = rect.bottom + 10;
+
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
+  }
+
+  function hideBubble() {
+    activeTh = null;
+    bubble.classList.remove("visible");
+  }
+
+  const root = document.getElementById("groups-root");
+  root.addEventListener("mouseover", (e) => {
+    const target = e.target.closest("[data-help]");
+    if (!target) return;
+    if (target !== activeTh) {
+      activeTh = target;
+      showBubble(target);
+    }
+  });
+
+  root.addEventListener("mouseout", (e) => {
+    if (!activeTh) return;
+    const toEl = e.relatedTarget;
+    if (toEl && activeTh.contains(toEl)) return;
+    hideBubble();
+  });
+
+  window.addEventListener("scroll", hideBubble, { passive: true });
+}
+
 // --- Event Wiring ---
 function init() {
   applyTheme(state.theme);
@@ -1204,7 +1534,7 @@ function init() {
     renderAll();
   });
 
-  // Segmented toggle: Expand All / Collapse All
+  // Segmented toggle: Expand / Collapse
   document.getElementById("btn-expand-all").addEventListener("click", () => applyExpandCollapse("expand"));
   document.getElementById("btn-collapse-all").addEventListener("click", () => applyExpandCollapse("collapse"));
 
@@ -1230,9 +1560,30 @@ function init() {
     if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  // Delegated clicks inside groups (star toggle, group toggle, row/card open)
+  // Delegated clicks inside groups (links, column sort headers, buy button, star toggle, group toggle, row/card open)
   document.getElementById("groups-root").addEventListener("click", (e) => {
     if (e.target.closest("[data-ext-link]")) return;
+
+    const sortTh = e.target.closest("th[data-sort]");
+    if (sortTh) {
+      e.stopPropagation();
+      toggleColumnSort(sortTh.dataset.sort);
+      return;
+    }
+
+    const buyBtn = e.target.closest("[data-buy-ticker]");
+    if (buyBtn) {
+      e.stopPropagation();
+      if (window.PortfolioTracker) {
+        window.PortfolioTracker.openBuyModal({
+          ticker: buyBtn.dataset.buyTicker,
+          mode: buyBtn.dataset.buyMode
+        });
+      } else {
+        alert("portfolio_tracker.js is not loaded. Verify the file is in the same folder as global_stocks_explorer.html.");
+      }
+      return;
+    }
 
     const starBtn = e.target.closest("[data-star-ticker]");
     if (starBtn) {
@@ -1271,6 +1622,25 @@ function init() {
     if (e.key === "Escape") closeDrawer();
   });
 
+  // Keep drawer portfolio bar synced after logging/editing/deleting a purchase
+  window.addEventListener("portfolio-updated", () => {
+    if (state.activeDrawer) {
+      openDrawer(state.activeDrawer.ticker, state.activeDrawer.mode);
+    }
+  });
+
+const params = new URLSearchParams(window.location.search);
+const urlMode = params.get("mode");
+if (urlMode === "funds" || urlMode === "stocks") {
+  state.assetMode = urlMode;
+}
+const urlTab = params.get("tab");
+if (urlTab) {
+  setActiveGroupMode(urlTab);
+}
+
+
+  initHelpBubble();
   renderModeChrome();
   renderAll();
 }

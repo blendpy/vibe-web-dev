@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Global Major Stocks &amp; Funds Explorer</title>
+  <title>Weekend Stocks &amp; Funds Explorer</title>
   <style>
     :root {
       --bg-page: #0b1120;
@@ -14,7 +14,7 @@
       --text-main: #f1f5f9;
       --text-muted: #94a3b8;
       --stock-name: #ffffff;
-      --pe-high: #00e5ff;
+      --pe-high: #ff5252;
       --accent: #3b82f6;
       --accent-hover: #2563eb;
       --positive: #22c55e;
@@ -31,6 +31,7 @@
       --etf-border: rgba(56, 189, 248, 0.45);
       --etf-text: #7dd3fc;
       --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --warn: #f59e0b;
     }
 
     body.light-theme {
@@ -42,7 +43,7 @@
       --text-main: #0f172a;
       --text-muted: #475569;
       --stock-name: #0f172a;
-      --pe-high: #0891b2;
+      --pe-high: #ff5252;
       --accent: #2563eb;
       --accent-hover: #1d4ed8;
       --positive: #15803d;
@@ -59,6 +60,7 @@
       --etf-border: rgba(2, 132, 199, 0.35);
       --etf-text: #0369a1;
       --shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+      --warn: #b45309;
     }
 
     * {
@@ -746,10 +748,31 @@
 
     .card-links {
       display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 0;
       padding-top: 6px;
       border-top: 1px solid var(--border);
+    }
+
+    .card-links .mini-link {
+      padding: 2px 5px;
+      font-size: 0.70rem;
+      line-height: 1.25;
+      font-family: inherit;
+      border-radius: 0;
+      margin-left: -1px;
+    }
+
+    .card-links .mini-link:first-child {
+      margin-left: 0;
+      border-top-left-radius: 5px;
+      border-bottom-left-radius: 5px;
+    }
+
+    .card-links .mini-link:last-child {
+      border-top-right-radius: 5px;
+      border-bottom-right-radius: 5px;
     }
 
     /* Empty State */
@@ -820,28 +843,49 @@
       gap: 16px;
     }
 
-    .drawer-stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-      gap: 8px;
-    }
+ .drawer-stats {
+   display: grid;
+   grid-template-columns: repeat(6, minmax(0, 1fr));
+   gap: 6px;
+ }
 
-    .stat-tile {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-    }
+ .drawer-stats--stocks {
+   grid-template-columns: 0.85fr 1.18fr 0.92fr 0.82fr 0.83fr 1.15fr;
+ }
 
-    .stat-tile span {
-      display: block;
-      font-size: 0.74rem;
-      color: var(--text-muted);
-    }
+ .drawer-stats--funds {
+   grid-template-columns: 0.82fr 1.02fr 0.86fr 0.96fr 0.80fr 1.54fr;
+ }
 
-    .stat-tile strong {
-      font-size: 0.95rem;
-    }
+ .drawer-stats .stat-tile {
+   padding: 7px 8px;
+   min-width: 0;
+ }
+
+ .drawer-stats .stat-tile span {
+   display: block;
+   font-size: 0.69rem;
+   color: var(--text-muted);
+   white-space: nowrap;
+   overflow: hidden;
+   text-overflow: ellipsis;
+ }
+
+ .drawer-stats .stat-tile strong {
+   display: block;
+   font-size: 0.85rem;
+   white-space: nowrap;
+   overflow: hidden;
+   text-overflow: ellipsis;
+ }
+
+ @media (max-width: 680px) {
+   .drawer-stats,
+   .drawer-stats--stocks,
+   .drawer-stats--funds {
+     grid-template-columns: repeat(2, minmax(0, 1fr));
+   }
+ }
 
     .drawer-range-box {
       background: var(--bg-panel);
@@ -918,6 +962,114 @@
       color: var(--text-muted);
       text-align: center;
     }
+    /* Column Header Help Bubble */
+    thead th.help-th {
+      cursor: help;
+    }
+
+    thead th.help-th > span {
+      border-bottom: 1px dotted var(--text-muted);
+      padding-bottom: 1px;
+    }
+
+    thead th.help-th:hover {
+      color: var(--text-main);
+    }
+
+    .help-bubble {
+      position: fixed;
+      z-index: 120;
+      max-width: 270px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--accent);
+      box-shadow: var(--shadow);
+      font-size: 0.78rem;
+      line-height: 1.4;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    .help-bubble.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .help-bubble strong {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--stock-name);
+      margin-bottom: 3px;
+    }
+
+
+    /* Off 52W High column & inline help markers */
+    .off-hi-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 3px;
+    }
+
+    .off-hi-mild {
+      color: var(--text-muted);
+    }
+
+    .off-hi-warn {
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .off-hi-deep {
+      color: var(--negative);
+      font-weight: 700;
+    }
+
+    .quirk-star {
+      display: inline-block;
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 0.92rem;
+      line-height: 1;
+      vertical-align: super;
+      cursor: help;
+      padding: 0 1px;
+    }
+
+    .trap-warn {
+      display: inline-block;
+      font-size: 0.82rem;
+      line-height: 1;
+      cursor: help;
+    }
+
+ /* Clickable Table Column Header Sorting */
+ thead th.sort-th {
+   cursor: pointer;
+   user-select: none;
+   transition: color 0.15s, background 0.15s;
+ }
+
+ thead th.sort-th:hover {
+   color: var(--text-main);
+   background: var(--bg-hover);
+ }
+
+ thead th.sort-th.sorted {
+   color: var(--accent);
+ }
+
+ .sort-arrow {
+   display: inline-block;
+   margin-left: 3px;
+   font-size: 0.66rem;
+   opacity: 0.85;
+ }
+
   </style>
 </head>
 <body>
@@ -925,14 +1077,16 @@
     <div class="topbar-inner">
       <div class="brand">
         <div>
-          <h1 id="page-title">📈 Global Major Stocks Explorer</h1>
+          <h1 id="page-title">📈 Stocks Explorer</h1>
           <div class="brand-sub" id="summary-subtitle">73 major equities · Reference snapshot Dec 2026</div>
         </div>
       </div>
 
       <div class="topbar-actions">
      <span class="pe-legend" id="last-updated-badge" title="Last market data refresh">🕒 Updated: —</span>
-     <span class="pe-legend" id="cyan-legend"><span>Name in</span> <strong>Cyan</strong> <span>= P/E &gt; 30</span></span>
+     <span class="pe-legend" id="cyan-legend"><span>Name in</span> <strong>Red</strong> <span>= P/E &gt; 30</span></span>
+     <button class="btn" id="btn-portfolio-status" type="button">💼 Status <span class="tab-count" id="status-lot-count">0</span></button>
+     <button class="btn" id="btn-better-stocks" type="button">🧭 Better Explorers</button>
      <button class="btn" id="btn-toggle-api">🔑 Live Quotes (Finnhub)</button>
      <button class="btn" id="btn-theme">☀️ Light</button>
       </div>
@@ -991,6 +1145,8 @@
 
 <script src="market_data.js"></script>
 <script src="global_stocks_explorer.js"></script>
+<script src="better_stock_explorer.js"></script>
+<script src="portfolio_tracker.js"></script>
 </body>
 </html>
 <!-- === END OF global_stocks_explorer.html === -->
