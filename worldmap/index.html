@@ -87,13 +87,6 @@
                 linear-gradient(135deg, #d8f3dc 0%, #f8f5ef 40%, #bae6fd 100%);
         }
 
-        .thumb-custom-dem {
-            background-color: #1e293b;
-            background-image:
-                radial-gradient(ellipse at 35% 40%, rgba(255, 255, 255, 0.28) 0%, transparent 55%),
-                linear-gradient(135deg, #1d4ed8 0%, #10b981 35%, #f59e0b 68%, #b91c1c 88%, #f8fafc 100%);
-        }
-
         /* Crosshair cursor when drawing AOI box */
         .cursor-crosshair-map canvas {
             cursor: crosshair !important;
@@ -224,10 +217,11 @@
             width: 175px;
             padding: 8px;
         }
-        /* Clear light-blue highlight for the active basemap card (overrides bg-sky-200/95) */
+
+        /* Active basemap highlight (matches sky-200/95 and improves text/divider contrast) */
         .basemap-card.active-basemap {
-            background-color: rgba(186, 230, 253, 0.95) !important; /* sky-200/95 */
-            border-color: #0284c7 !important; /* sky-600 */
+            background-color: rgba(186, 230, 253, 0.95) !important;
+            border-color: #0284c7 !important;
         }
         .basemap-card.active-basemap .border-slate-100 {
             border-color: rgba(56, 189, 248, 0.45);
@@ -278,7 +272,6 @@
             </div>
         </div>
 
-
         <!-- Better Maps Button + Live Cursor Coordinates, Zoom & Elevation Readout -->
         <div class="flex items-center gap-2.5 shrink-0">
             <button type="button" onclick="openBetterMapsModal()" title="Browse curated external maps & GIS tools"
@@ -308,8 +301,6 @@
                 </div>
             </div>
         </div>
-
-
     </header>
 
     <!-- MAIN WORKSPACE -->
@@ -317,7 +308,6 @@
 
         <!-- LEFT SIDEBAR -->
         <aside id="sidebar" class="w-full md:w-[360px] lg:w-[380px] bg-white border-r border-slate-200 flex flex-col h-[42vh] md:h-full z-[1000] shadow-xl shrink-0 order-2 md:order-1 overflow-hidden">
-
 
             <!-- Sidebar Tabs -->
             <div class="flex items-center gap-1 bg-slate-100 p-1 border-b border-slate-200 text-[11px] font-semibold text-slate-600 shrink-0">
@@ -327,9 +317,9 @@
                 <button onclick="switchTab('overlays')" id="tab-btn-overlays" class="flex-auto py-2 px-1.5 rounded-md bg-white text-slate-900 shadow-sm flex items-center justify-center gap-1 whitespace-nowrap transition-all">
                     <i class="fa-solid fa-sliders text-emerald-600"></i> Overlays
                 </button>
-<button onclick="switchTab('wiki')" id="tab-btn-wiki" class="flex-auto py-2 px-1.5 rounded-md hover:text-slate-900 flex items-center justify-center gap-1 whitespace-nowrap transition-all">
-    <i class="fa-solid fa-book-atlas text-amber-600"></i> Wiki-Place
-</button>
+                <button onclick="switchTab('wiki')" id="tab-btn-wiki" class="flex-auto py-2 px-1.5 rounded-md hover:text-slate-900 flex items-center justify-center gap-1 whitespace-nowrap transition-all">
+                    <i class="fa-solid fa-book-atlas text-amber-600"></i> Wiki-Place
+                </button>
                 <button onclick="switchTab('draw')" id="tab-btn-draw" class="flex-auto py-2 px-1.5 rounded-md hover:text-slate-900 flex items-center justify-center gap-1 whitespace-nowrap transition-all">
                     <i class="fa-solid fa-pen-ruler text-sky-600"></i> Draw
                 </button>
@@ -340,7 +330,6 @@
                     <i class="fa-solid fa-thumbtack"></i>
                 </button>
             </div>
-
 
             <!-- Scrollable Content -->
             <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
@@ -453,8 +442,6 @@
                             </div>
                         </div>
                     </div>
-
-
 
                     <!-- Satellites & Orbits -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
@@ -591,42 +578,39 @@
 
                 </div>
 
-<!-- TAB 2: WIKI-PLACE & QUICK JUMPS -->
-<div id="tab-panel-wiki" class="hidden space-y-3.5">
+                <!-- TAB 2: WIKI-PLACE & QUICK JUMPS -->
+                <div id="tab-panel-wiki" class="hidden space-y-3.5">
 
-    <!-- Quick Jump Presets -->
-    <div>
-        <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Quick Jump &amp; Border Presets</span>
-            <button onclick="resetGlobeView()" class="text-[10px] text-sky-600 hover:underline font-semibold">🌍 Globe View</button>
-        </div>
-        <div class="flex flex-wrap gap-1.5">
-            <button onclick="jumpPreset(43.0828, -79.0742, 13, 'Niagara Falls (US / Canada Border)')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🇨🇦🇺🇸 Niagara Border</button>
-            <button onclick="jumpPreset(48.9960, -113.9042, 11, 'Waterton-Glacier (US / Canada Border)')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🏔️ Glacier/Waterton</button>
-            <button onclick="jumpPreset(31.7587, -106.4869, 12, 'El Paso / Ciudad Juárez (US / Mexico)')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🇲🇽🇺🇸 El Paso Border</button>
-            <button onclick="jumpPreset(36.0553, -112.1218, 13, 'Grand Canyon National Park, AZ')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🏜️ Grand Canyon</button>
-            <button onclick="jumpPreset(46.8523, -121.7603, 13, 'Mount Rainier, WA')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🌋 Mt. Rainier</button>
-            <button onclick="jumpPreset(35.7796, -78.6382, 12, 'Raleigh, North Carolina')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">📍 Raleigh, NC</button>
-        </div>
-    </div>
+                    <!-- Quick Jump Presets -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Quick Jump &amp; Border Presets</span>
+                            <button onclick="resetGlobeView()" class="text-[10px] text-sky-600 hover:underline font-semibold">🌍 Globe View</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button onclick="jumpPreset(43.0828, -79.0742, 13, 'Niagara Falls (US / Canada Border)')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🇨🇦🇺🇸 Niagara Border</button>
+                            <button onclick="jumpPreset(48.9960, -113.9042, 11, 'Waterton-Glacier (US / Canada Border)')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🏔️ Glacier/Waterton</button>
+                            <button onclick="jumpPreset(31.7587, -106.4869, 12, 'El Paso / Ciudad Juárez (US / Mexico)')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🇲🇽🇺🇸 El Paso Border</button>
+                            <button onclick="jumpPreset(36.0553, -112.1218, 13, 'Grand Canyon National Park, AZ')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🏜️ Grand Canyon</button>
+                            <button onclick="jumpPreset(46.8523, -121.7603, 13, 'Mount Rainier, WA')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">🌋 Mt. Rainier</button>
+                            <button onclick="jumpPreset(35.7796, -78.6382, 12, 'Raleigh, North Carolina')" class="text-[11px] px-2 py-1 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition-colors">📍 Raleigh, NC</button>
+                        </div>
+                    </div>
 
-    <!-- Wiki-Place Viewer Mount Point (populated by ./js/openwiki.js) -->
-    <div id="wiki-place-panel" class="space-y-3"></div>
-</div>
+                    <!-- Wiki-Place Viewer Mount Point (populated by ./js/openwiki.js) -->
+                    <div id="wiki-place-panel" class="space-y-3"></div>
+                </div>
 
                 <!-- TAB 3: DRAW TOOLS -->
                 <div id="tab-panel-draw" class="hidden space-y-3"></div>
 
-            <!-- Notification Banner -->
-            <div id="status-msg" class="hidden mx-3 mt-2.5 px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between gap-2 shrink-0">
-                <span id="status-text"></span>
-                <button onclick="hideStatus()" class="text-current opacity-70 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
-            </div>
+                <!-- Notification Banner -->
+                <div id="status-msg" class="hidden mx-3 mt-2.5 px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between gap-2 shrink-0">
+                    <span id="status-text"></span>
+                    <button onclick="hideStatus()" class="text-current opacity-70 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
+                </div>
 
-
-
-
-<!-- MERGED PANEL: SWITCHES BETWEEN ELEVATION AND WIKIPEDIA SUMMARY (ALL TABS) -->
+                <!-- MERGED PANEL: SWITCHES BETWEEN ELEVATION AND WIKIPEDIA SUMMARY (ALL TABS) -->
                 <div id="merged-inspector-card" class="rounded-xl border border-slate-700/80 shadow-md overflow-hidden bg-white">
                     <!-- Mode 1: Selected Point & Elevation (map_app.js) -->
                     <div id="elevation-inspector-card" class="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-3.5">
@@ -668,8 +652,7 @@
                             Click an airport or Wiki-Place marker on the map to view its Wikipedia summary here.
                         </div>
                     </div>
-                </div>                
-
+                </div>
 
             </div>
         </aside>
@@ -763,7 +746,6 @@
                 </div>
 
             </div>
-
         </main>
 
     </div>
@@ -772,7 +754,7 @@
     <script src="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.js"></script>
     <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
     <script src="https://unpkg.com/pmtiles@4/dist/pmtiles.js"></script>
-    
+
     <script src="./js/map_app.js"></script>
     <script src="./js/openbase.js"></script>
     <script src="./js/openflights_data.js"></script>
@@ -802,7 +784,6 @@
                 }
             });
         })();
-
 
         (function initWorldTopoAndAirportDefaults() {
             const osmChk = document.getElementById('toggle-world-osm');
@@ -887,9 +868,6 @@
         })();
 
         (function initOverlayDateLabels() {
-            // Change this fallback if you want a fixed year shown (e.g. 'Jun 2025')
-            const OCEAN_CURRENTS_FALLBACK_DATE = 'June';
-
             // 1. Satellites & Orbits — reads generatedAt written by opensatellites_data_BUILD.py
             const satEl = document.getElementById('satellites-date-label');
             const satRaw = window.SATELLITES_DATA && window.SATELLITES_DATA.generatedAt;
@@ -936,6 +914,7 @@
                     }
                 }
             }
+
             // 3. Global Cloud Cover — updates to current UTC date when toggled on or refreshed
             const cloudsEl = document.getElementById('clouds-date-label');
             const cloudsChk = document.getElementById('toggle-clouds');
@@ -980,7 +959,6 @@
 
             const applyLayer = () => switchLayer(targetLayer);
 
-            // Wait for MapLibre map to finish loading if exposed globally, otherwise run on window load
             if (typeof map !== 'undefined' && map && typeof map.loaded === 'function') {
                 if (map.loaded()) {
                     applyLayer();

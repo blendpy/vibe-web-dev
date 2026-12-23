@@ -14,8 +14,7 @@ const basemapLayerGroups = {
     worldTopo:    ['lyr-esri-world-topo', 'lyr-carto-voyager', 'lyr-usgs-topo'],
     usgsImagery:  ['lyr-esri-imagery', 'lyr-usgs-imagery-topo', 'lyr-ref-transport', 'lyr-ref-boundaries'],
     shadedRelief: ['lyr-esri-shaded-relief'],
-    darkCarto:    ['lyr-carto-dark'],
-    customDem:    ['lyr-custom-dem']
+    darkCarto:    ['lyr-carto-dark']
 };
 
 const layerTitles = {
@@ -26,9 +25,8 @@ const layerTitles = {
 };
 
 const overlayLayerGroups = {
-    hydro:     ['lyr-ovl-hydro'],
-    hillshade: ['lyr-ovl-hillshade'],
-    labels:    ['lyr-ovl-transport', 'lyr-ovl-boundaries']
+    hydro:  ['lyr-ovl-hydro'],
+    labels: ['lyr-ovl-transport', 'lyr-ovl-boundaries']
 };
 
 /*************************************************************************
@@ -87,12 +85,6 @@ const mapStyle = {
             tileSize: 256, maxzoom: 16,
             attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
         },
-        'src-custom-dem': {
-            type: 'raster',
-            tiles: [new URL('https://blendpy.github.io/bigdata/worldmap/dem_combined/', window.location.href).href + '{z}/{x}/{y}.webp'],
-            tileSize: 256, minzoom: 0, maxzoom: 8,
-            attribution: 'Custom Pre-baked DEM (Hillshade + Colormap)'
-        },
         'src-ref-transport': {
             type: 'raster',
             tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],
@@ -108,32 +100,25 @@ const mapStyle = {
             tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSHydroCached/MapServer/tile/{z}/{y}/{x}'],
             tileSize: 256, maxzoom: 16, bounds: US_BOUNDS
         },
-        'src-ovl-hillshade': {
-            type: 'raster',
-            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}'],
-            tileSize: 256, maxzoom: 16
-        },
         'src-graticule': {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: [] }
         }
     },
     layers: [
-        // Basemap layers (default: Shaded Relief + Color Elevation + Labels visible)
+        // Basemap layers (default: live AWS DEM via openbase.js + Labels visible; Esri fallback starts hidden)
         { id: 'lyr-esri-world-topo',    type: 'raster', source: 'src-esri-world-topo',    layout: { visibility: 'none' } },
         { id: 'lyr-carto-voyager',      type: 'raster', source: 'src-carto-voyager',      layout: { visibility: 'none' } },
         { id: 'lyr-usgs-topo',          type: 'raster', source: 'src-usgs-topo',          layout: { visibility: 'none' } },
         { id: 'lyr-esri-imagery',       type: 'raster', source: 'src-esri-imagery',       layout: { visibility: 'none' } },
         { id: 'lyr-usgs-imagery-topo',  type: 'raster', source: 'src-usgs-imagery-topo',  layout: { visibility: 'none' } },
-        { id: 'lyr-esri-shaded-relief', type: 'raster', source: 'src-esri-shaded-relief', layout: { visibility: 'visible' }, paint: { 'raster-opacity': ['step', ['zoom'], 0, 4, 1] } },
+        { id: 'lyr-esri-shaded-relief', type: 'raster', source: 'src-esri-shaded-relief', layout: { visibility: 'none' } },
         { id: 'lyr-carto-dark',         type: 'raster', source: 'src-carto-dark',         layout: { visibility: 'none' } },
-        { id: 'lyr-custom-dem',         type: 'raster', source: 'src-custom-dem',         layout: { visibility: 'visible' }, paint: { 'raster-opacity': ['step', ['zoom'], 0.55, 8.01, 0] } },
         { id: 'lyr-ref-transport',      type: 'raster', source: 'src-ref-transport',      layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85 } },
         { id: 'lyr-ref-boundaries',     type: 'raster', source: 'src-ref-boundaries',     layout: { visibility: 'visible' } },
 
         // Optional Overlays
         { id: 'lyr-ovl-hydro',      type: 'raster', source: 'src-ovl-hydro',      layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.9 } },
-        { id: 'lyr-ovl-hillshade',  type: 'raster', source: 'src-ovl-hillshade',  layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.4 } },
         { id: 'lyr-ovl-transport',  type: 'raster', source: 'src-ref-transport',  layout: { visibility: 'none' } },
         { id: 'lyr-ovl-boundaries', type: 'raster', source: 'src-ref-boundaries', layout: { visibility: 'none' } },
 
@@ -194,8 +179,6 @@ function switchLayer(layerKey) {
         updateWorldTopoSubLayers();
     } else if (layerKey === 'shadedRelief') {
         updateShadedReliefSubLayers();
-    } else if (layerKey === 'customDem' && map.getLayer('lyr-custom-dem')) {
-        map.setPaintProperty('lyr-custom-dem', 'raster-opacity', 1.0);
     }
 
     document.querySelectorAll('.basemap-card').forEach(card => {
@@ -255,19 +238,10 @@ function updateShadedReliefSubLayers() {
         map.setLayoutProperty('lyr-ref-boundaries', 'visibility', showLabels ? 'visible' : 'none');
     }
 
-    const showDem = document.getElementById('toggle-shaded-dem')?.checked;
+    const showDem = !!document.getElementById('toggle-shaded-dem')?.checked;
     if (map.getLayer('lyr-esri-shaded-relief')) {
-        // When Custom DEM Color is ON, only show 3DEP Shaded Relief at Zoom >= 3
-        map.setPaintProperty(
-            'lyr-esri-shaded-relief',
-            'raster-opacity',
-            showDem ? ['step', ['zoom'], 0, 3, 1] : 1
-        );
-    }
-    if (map.getLayer('lyr-custom-dem')) {
-        // 55% opacity up to Zoom 8, automatically hidden beyond Zoom 8
-        map.setPaintProperty('lyr-custom-dem', 'raster-opacity', ['step', ['zoom'], 0.55, 8.01, 0]);
-        map.setLayoutProperty('lyr-custom-dem', 'visibility', showDem ? 'visible' : 'none');
+        map.setPaintProperty('lyr-esri-shaded-relief', 'raster-opacity', 1);
+        map.setLayoutProperty('lyr-esri-shaded-relief', 'visibility', showDem ? 'none' : 'visible');
     }
 }
 
@@ -287,13 +261,6 @@ function toggleOverlay(key, enabled) {
             map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
         }
     });
-}
-
-function updateHillshadeOpacity(val) {
-    document.getElementById('hillshade-opacity-label').innerText = val + '%';
-    if (map.getLayer('lyr-ovl-hillshade')) {
-        map.setPaintProperty('lyr-ovl-hillshade', 'raster-opacity', parseInt(val, 10) / 100);
-    }
 }
 
 /*************************************************************************
@@ -613,7 +580,6 @@ function getLeftPanelEl() {
            document.querySelector('aside');
 }
 
-
 function switchTab(tabName) {
     ['overlays', 'wiki', 'draw'].forEach((t) => {
         const panel = document.getElementById(`tab-panel-${t}`);
@@ -633,7 +599,6 @@ function switchTab(tabName) {
         scroller.scrollTo({ top: 0, behavior: 'smooth' });
     }
 }
-
 
 let statusTimeout = null;
 function showStatus(text, isError = false) {
@@ -661,33 +626,6 @@ document.getElementById('location-input').addEventListener('keypress', (e) => {
 map.on('load', () => {
     switchLayer('shadedRelief');
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /*************************************************************************
  * 9. UNIVERSAL PAN CONTROLS (MIDDLE-BUTTON & SPACEBAR-DRAG ON ALL TABS)

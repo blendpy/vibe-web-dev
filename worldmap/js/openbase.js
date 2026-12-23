@@ -3,9 +3,9 @@
  * - Base tab (#tab-panel-base): Land/Ocean colormaps, Sat/Brt, Stretch,
  *   Lowland Boost, Fit Land/Global/Auto-Fit, Flood/Sea Level, Opacity.
  * - Overlays tab (#toggle-hillshade): Global AWS Terrarium hillshade
- *   across all basemaps with separate remembered strengths (Shaded Relief
- *   vs. other basemaps) and Ocean shade masking when Shaded Relief +
- *   Color Elevation is active.
+ *   across all basemaps (paused over plain Esri Shaded Relief) with
+ *   separate remembered strengths and Ocean shade masking when
+ *   Shaded Relief + Color Elevation is active.
  *************************************************************************/
 (function () {
     const panelMount = document.getElementById('tab-panel-base');
@@ -980,8 +980,10 @@
         const oceanWrap = document.getElementById('hs-ocean-wrap');
         const noteEl = document.getElementById('hs-note');
 
+        const isShaded = getCurrentBaseLayer() === 'shadedRelief';
         const activeStrength = getActiveHillshadeStrength();
         const oceanAllowed = isLiveDemVisible();
+        const hsSuppressedByEsri = isShaded && !oceanAllowed;
 
         if (chkHs) chkHs.checked = state.hillshadeOn;
         if (slider) slider.value = activeStrength;
@@ -998,19 +1000,23 @@
         }
 
         if (noteEl) {
-            const mdTag = state.multidirectional ? ' · 4-light dir' : '';
-            const scopeTag = getCurrentBaseLayer() === 'shadedRelief' ? 'Shaded Relief' : 'Other basemaps';
-            let oceanTag;
-            if (!oceanAllowed) {
-                oceanTag = 'Ocean mask active on Shaded Relief + Color Elevation only';
-            } else if (state.oceanShade) {
-                oceanTag = 'Ocean shade on';
-            } else if (state.floodOn) {
-                oceanTag = `Shade hidden ≤ ${state.floodLevel} m`;
+            if (hsSuppressedByEsri) {
+                noteEl.textContent = 'Paused while Color Elevation is off (Esri relief already shaded).';
             } else {
-                oceanTag = 'Ocean shade hidden < 0 m';
+                const mdTag = state.multidirectional ? ' · 4-light dir' : '';
+                const scopeTag = isShaded ? 'Shaded Relief' : 'Other basemaps';
+                let oceanTag;
+                if (!oceanAllowed) {
+                    oceanTag = 'Ocean mask active on Shaded Relief + Color Elevation only';
+                } else if (state.oceanShade) {
+                    oceanTag = 'Ocean shade on';
+                } else if (state.floodOn) {
+                    oceanTag = `Shade hidden ≤ ${state.floodLevel} m`;
+                } else {
+                    oceanTag = 'Ocean shade hidden < 0 m';
+                }
+                noteEl.textContent = `AWS Terrarium (Z0–15) · ${scopeTag}: ${activeStrength}%${mdTag} · ${oceanTag}.`;
             }
-            noteEl.textContent = `AWS Terrarium (Z0–15) · ${scopeTag}: ${activeStrength}%${mdTag} · ${oceanTag}.`;
         }
     }
 
@@ -1043,6 +1049,8 @@
         const demChk = document.getElementById('toggle-shaded-dem');
         const colorElevOn = !demChk || demChk.checked;
         const showLiveDem = isShaded && colorElevOn;
+        // Skip live Terrarium hillshade over plain Esri Shaded Relief to avoid double-shading
+        const hsAllowed = !isShaded || colorElevOn;
 
         // Hide Base tab completely when Shaded Relief is not the active base layer
         if (tabBtn) {
@@ -1063,13 +1071,6 @@
 
         if (typeof map === 'undefined' || !map) return;
 
-        // Hide legacy pre-baked DEM and old Esri overlay hillshade
-        if (getCurrentBaseLayer() !== 'customDem' && map.getLayer('lyr-custom-dem')) {
-            map.setLayoutProperty('lyr-custom-dem', 'visibility', 'none');
-        }
-        if (map.getLayer('lyr-ovl-hillshade')) {
-            map.setLayoutProperty('lyr-ovl-hillshade', 'visibility', 'none');
-        }
         if (isShaded && map.getLayer('lyr-esri-shaded-relief')) {
             map.setLayoutProperty(
                 'lyr-esri-shaded-relief',
@@ -1086,10 +1087,11 @@
             map.setPaintProperty('dem-lut-layer', 'raster-opacity', state.layerOpacity / 100);
         }
 
-        // Global AWS Terrarium hillshade (works across all basemaps)
+        // Global AWS Terrarium hillshade (active on all basemaps except plain Esri Shaded Relief)
         const hsStrength = getActiveHillshadeStrength();
+        const showHs = state.hillshadeOn && hsAllowed;
         if (map.getSource('dem-hillshade-aws')) {
-            ensureDemHillshadeLayer(state.hillshadeOn, hsStrength / 100, state.multidirectional);
+            ensureDemHillshadeLayer(showHs, hsStrength / 100, state.multidirectional);
         }
 
         // Ocean shade masking ONLY applies when Shaded Relief + Color Elevation is active
@@ -1198,9 +1200,9 @@
             lonRanges = (e >= w) ? [[w, e]] : [[w, 179.999999], [-180, e]];
         }
 
-        const hist = new Uint32Array(LUT_LEN);
-
+        let best = null;
         for (const z of candidateZooms()) {
+            const hist = new Uint32Array(LUT_LEN);
             const n = 1 << z;
             const yf0 = latToTileYf(north, n);
             const yf1 = latToTileYf(south, n);
@@ -1250,29 +1252,32 @@
                 }
             }
 
-            if (tilesHit > 0 && count > 0) {
-                const loTarget = Math.floor(count * 0.02);
-                const hiTarget = Math.floor(count * 0.98);
-                let running = 0;
-                let p2 = minV;
-                let p98 = maxV;
-                let foundP2 = false;
-                for (let i = 0; i < LUT_LEN; i++) {
-                    if (hist[i] === 0) continue;
-                    running += hist[i];
-                    if (!foundP2 && running > loTarget) {
-                        p2 = LUT_MIN + i;
-                        foundP2 = true;
-                    }
-                    if (running >= hiTarget) {
-                        p98 = LUT_MIN + i;
-                        break;
-                    }
-                }
-                return { min: minV, max: maxV, p2, p98, count, zoom: z, tiles: tilesHit };
+            if (tilesHit > 0 && count > 0 && (!best || count > best.count)) {
+                best = { hist, min: minV, max: maxV, count, zoom: z, tiles: tilesHit };
             }
         }
-        return null;
+
+        if (!best) return null;
+
+        const loTarget = Math.floor(best.count * 0.02);
+        const hiTarget = Math.floor(best.count * 0.98);
+        let running = 0;
+        let p2 = best.min;
+        let p98 = best.max;
+        let foundP2 = false;
+        for (let i = 0; i < LUT_LEN; i++) {
+            if (best.hist[i] === 0) continue;
+            running += best.hist[i];
+            if (!foundP2 && running > loTarget) {
+                p2 = LUT_MIN + i;
+                foundP2 = true;
+            }
+            if (running >= hiTarget) {
+                p98 = LUT_MIN + i;
+                break;
+            }
+        }
+        return { min: best.min, max: best.max, p2, p98, count: best.count, zoom: best.zoom, tiles: best.tiles };
     }
 
     function lookupElevation(lng, lat) {
@@ -1402,6 +1407,8 @@
         let v = parseInt(landMinEl.value, 10);
         if (v > state.landStretchMax) { v = state.landStretchMax; landMinEl.value = v; }
         state.landStretchMin = v;
+        state.isLandFitted = (state.landStretchMin !== LAND_MIN || state.landStretchMax !== LAND_MAX);
+        syncFitButtons();
         syncLabels();
         scheduleRedraw(false);
     });
@@ -1411,6 +1418,8 @@
         let v = parseInt(landMaxEl.value, 10);
         if (v < state.landStretchMin) { v = state.landStretchMin; landMaxEl.value = v; }
         state.landStretchMax = v;
+        state.isLandFitted = (state.landStretchMin !== LAND_MIN || state.landStretchMax !== LAND_MAX);
+        syncFitButtons();
         syncLabels();
         scheduleRedraw(false);
     });
@@ -1456,7 +1465,8 @@
         scheduleRedraw(true);
     });
 
-    document.getElementById('base-opacity').addEventListener('input', (e) => {
+    const opacitySliderEl = document.getElementById('base-opacity');
+    opacitySliderEl.addEventListener('input', (e) => {
         const pct = parseInt(e.target.value, 10);
         state.layerOpacity = pct;
         document.getElementById('base-val-opacity').textContent = `${pct}%`;
@@ -1485,6 +1495,17 @@
         state.floodLevel = 0;
         document.getElementById('base-chk-flood').checked = false;
         floodSliderEl.value = 0;
+        state.layerOpacity = 100;
+        opacitySliderEl.value = 100;
+        document.getElementById('base-val-opacity').textContent = '100%';
+        if (typeof map !== 'undefined' && map) {
+            if (map.getLayer('dem-lut-layer')) {
+                map.setPaintProperty('dem-lut-layer', 'raster-opacity', 1);
+            }
+            if (map.getLayer('dem-ocean-mask')) {
+                map.setPaintProperty('dem-ocean-mask', 'raster-opacity', 1);
+            }
+        }
         syncLabels();
         syncHillshadeControlsUI();
         scheduleRedraw(true);
