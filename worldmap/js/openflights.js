@@ -124,7 +124,12 @@ function setupOpenFlightsUI() {
     }
 }
 
-window.addEventListener('DOMContentLoaded', setupOpenFlightsUI);
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', setupOpenFlightsUI, { once: true });
+} else {
+    setupOpenFlightsUI();
+}
+
 
 /**
  * Keep consistent z-order across all airport & label layers:

@@ -750,24 +750,260 @@
 
     </div>
 
-    <!-- MapLibre GL JS Engine & External App Logic -->
+    <!-- MapLibre GL JS Engine & Eager Core Modules -->
     <script src="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.js"></script>
-    <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
     <script src="https://unpkg.com/pmtiles@4/dist/pmtiles.js"></script>
 
     <script src="./js/map_app.js"></script>
     <script src="./js/openbase.js"></script>
-    <script src="./js/openflights_data.js"></script>
-    <script src="./js/wiki_airports_data.js"></script>
-    <script src="./js/openflights.js"></script>
-    <script src="./js/opensatellites_data.js"></script>
-    <script src="./js/opensatellites.js"></script>
-    <script src="./js/openoceancurrents.js"></script>
-    <script src="./js/openoceancurrents_data.js"></script>
     <script src="./js/openclouds.js"></script>
     <script src="./js/openwiki.js"></script>
     <script src="./js/opendraw.js"></script>
     <script src="./js/bettermaps.js"></script>
+
+    <!-- Lazy-Loader Stubs for Heavy Overlay Data Bundles -->
+    <script>
+        (function setupLazyOverlayBundles() {
+            const scriptCache = new Map();
+            const bundleCache = new Map();
+            const loadedBundles = new Set();
+            const preloaded = new Set();
+
+            function preloadScript(src) {
+                if (location.protocol === 'file:' || preloaded.has(src) || scriptCache.has(src)) return;
+                preloaded.add(src);
+                const link = document.createElement('link');
+                link.rel = 'preload';
+                link.as = 'script';
+                link.href = src;
+                document.head.appendChild(link);
+            }
+
+            function loadScript(src) {
+                if (scriptCache.has(src)) return scriptCache.get(src);
+                const p = new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = src;
+                    s.async = false;
+                    s.onload = () => resolve(src);
+                    s.onerror = () => {
+                        s.remove();
+                        scriptCache.delete(src);
+                        reject(new Error(`Failed to load ${src}`));
+                    };
+                    document.body.appendChild(s);
+                });
+                scriptCache.set(src, p);
+                return p;
+            }
+
+            function loadBundle(key, urls) {
+                if (bundleCache.has(key)) return bundleCache.get(key);
+                // Hint parallel downloads for the rest of the bundle while executing strictly in order
+                urls.slice(1).forEach(preloadScript);
+
+                const p = (async () => {
+                    for (const url of urls) {
+                        await loadScript(url);
+                    }
+                    loadedBundles.add(key);
+                })().catch((err) => {
+                    bundleCache.delete(key);
+                    throw err;
+                });
+
+                bundleCache.set(key, p);
+                return p;
+            }
+
+            function makeEnsure(key, urls, label) {
+                const isReady = () => loadedBundles.has(key);
+                const ensure = async () => {
+                    if (isReady()) return;
+                    if (typeof showStatus === 'function') showStatus(`Loading ${label}...`);
+                    await loadBundle(key, urls);
+                    if (typeof window.refreshOverlayDateLabels === 'function') {
+                        window.refreshOverlayDateLabels();
+                    }
+                    if (typeof hideStatus === 'function') hideStatus();
+                };
+                return { isReady, ensure };
+            }
+
+            function handleBundleError(checkboxId, label, err) {
+                const chk = document.getElementById(checkboxId);
+                if (chk) chk.checked = false;
+                if (typeof showStatus === 'function') {
+                    showStatus(`Could not load ${label}: ${err.message}`, true);
+                }
+                console.error(err);
+            }
+
+            // 1. Airports & Flight Routes (keeps original script order)
+            const flights = makeEnsure(
+                'flights',
+                ['./js/openflights_data.js', './js/wiki_airports_data.js', './js/openflights.js'],
+                'Airports & Flight Routes'
+            );
+
+            const stubToggleOpenFlights = async function (checked) {
+                if (!checked && !flights.isReady()) return;
+                try {
+                    await flights.ensure();
+                    if (typeof window.toggleOpenFlightsLayer !== 'function' || window.toggleOpenFlightsLayer === stubToggleOpenFlights) {
+                        throw new Error('openflights.js did not expose toggleOpenFlightsLayer');
+                    }
+                    const chk = document.getElementById('toggle-openflights');
+                    const nowChecked = chk ? chk.checked : checked;
+                    window.toggleOpenFlightsLayer(nowChecked);
+                    const lblChk = document.getElementById('toggle-airport-labels');
+                    if (nowChecked && lblChk && lblChk.checked && typeof window.toggleAirportLabels === 'function') {
+                        try { window.toggleAirportLabels(true); } catch (_) {}
+                    }
+                } catch (err) {
+                    handleBundleError('toggle-openflights', 'Airports & Flight Routes', err);
+                }
+            };
+            window.toggleOpenFlightsLayer = stubToggleOpenFlights;
+
+            const stubToggleExtraAirports = async function (checked) {
+                if (!checked && !flights.isReady()) return;
+                try {
+                    await flights.ensure();
+                    if (typeof window.toggleExtraAirportsLayer !== 'function' || window.toggleExtraAirportsLayer === stubToggleExtraAirports) {
+                        throw new Error('openflights.js did not expose toggleExtraAirportsLayer');
+                    }
+                    const chk = document.getElementById('toggle-extra-airports');
+                    window.toggleExtraAirportsLayer(chk ? chk.checked : checked);
+                } catch (err) {
+                    handleBundleError('toggle-extra-airports', 'Extra Wiki Airports', err);
+                }
+            };
+            window.toggleExtraAirportsLayer = stubToggleExtraAirports;
+
+            const stubSetOpenFlightsMode = async function (mode) {
+                try {
+                    await flights.ensure();
+                    if (typeof window.setOpenFlightsMode === 'function' && window.setOpenFlightsMode !== stubSetOpenFlightsMode) {
+                        const sel = document.getElementById('of-mode-select');
+                        window.setOpenFlightsMode(sel ? sel.value : mode);
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            };
+            window.setOpenFlightsMode = stubSetOpenFlightsMode;
+
+            const stubFilterOpenFlights = async function (iata) {
+                try {
+                    await flights.ensure();
+                    if (typeof window.filterOpenFlightsByAirport === 'function' && window.filterOpenFlightsByAirport !== stubFilterOpenFlights) {
+                        const inp = document.getElementById('of-iata-input');
+                        window.filterOpenFlightsByAirport(inp ? inp.value : iata);
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            };
+            window.filterOpenFlightsByAirport = stubFilterOpenFlights;
+
+            // Avoid triggering a download when initWorldTopoAndAirportDefaults() calls this on startup
+            const stubToggleAirportLabels = function (checked) {
+                if (!flights.isReady()) return;
+                if (typeof window.toggleAirportLabels === 'function' && window.toggleAirportLabels !== stubToggleAirportLabels) {
+                    window.toggleAirportLabels(checked);
+                }
+            };
+            window.toggleAirportLabels = stubToggleAirportLabels;
+
+            // 2. Satellites & Orbits (also defers satellite.js until needed)
+            const satellites = makeEnsure(
+                'satellites',
+                [
+                    'https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js',
+                    './js/opensatellites_data.js',
+                    './js/opensatellites.js'
+                ],
+                'Satellites & Orbits'
+            );
+
+            const stubToggleSatellites = async function (checked) {
+                if (!checked && !satellites.isReady()) return;
+                try {
+                    await satellites.ensure();
+                    if (typeof window.toggleSatellitesLayer !== 'function' || window.toggleSatellitesLayer === stubToggleSatellites) {
+                        throw new Error('opensatellites.js did not expose toggleSatellitesLayer');
+                    }
+                    const chk = document.getElementById('toggle-satellites');
+                    window.toggleSatellitesLayer(chk ? chk.checked : checked);
+                } catch (err) {
+                    handleBundleError('toggle-satellites', 'Satellites & Orbits', err);
+                }
+            };
+            window.toggleSatellitesLayer = stubToggleSatellites;
+
+            const stubSetSatGroup = async function (group) {
+                try {
+                    await satellites.ensure();
+                    if (typeof window.setSatelliteGroup === 'function' && window.setSatelliteGroup !== stubSetSatGroup) {
+                        const sel = document.getElementById('sat-group-select');
+                        window.setSatelliteGroup(sel ? sel.value : group);
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            };
+            window.setSatelliteGroup = stubSetSatGroup;
+
+            const stubSetSatSpeed = async function (speed) {
+                try {
+                    await satellites.ensure();
+                    if (typeof window.setSatelliteSpeed === 'function' && window.setSatelliteSpeed !== stubSetSatSpeed) {
+                        const sel = document.getElementById('sat-speed-select');
+                        window.setSatelliteSpeed(sel ? sel.value : speed);
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            };
+            window.setSatelliteSpeed = stubSetSatSpeed;
+
+            const stubFocusISS = async function () {
+                try {
+                    await satellites.ensure();
+                    if (typeof window.focusISS === 'function' && window.focusISS !== stubFocusISS) {
+                        window.focusISS();
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            };
+            window.focusISS = stubFocusISS;
+
+            // 3. Global Ocean Currents (keeps original script order)
+            const ocean = makeEnsure(
+                'oceancurrents',
+                ['./js/openoceancurrents.js', './js/openoceancurrents_data.js'],
+                'Global Ocean Currents'
+            );
+
+            const stubToggleOceanCurrents = async function (checked) {
+                if (!checked && !ocean.isReady()) return;
+                try {
+                    await ocean.ensure();
+                    if (typeof window.toggleOceanCurrentsLayer !== 'function' || window.toggleOceanCurrentsLayer === stubToggleOceanCurrents) {
+                        throw new Error('openoceancurrents.js did not expose toggleOceanCurrentsLayer');
+                    }
+                    const chk = document.getElementById('toggle-oceancurrents');
+                    window.toggleOceanCurrentsLayer(chk ? chk.checked : checked);
+                } catch (err) {
+                    handleBundleError('toggle-oceancurrents', 'Global Ocean Currents', err);
+                }
+            };
+            window.toggleOceanCurrentsLayer = stubToggleOceanCurrents;
+        })();
+    </script>
+
     <script>
         (function enableOverlayRowClicks() {
             const overlaysPanel = document.getElementById('tab-panel-overlays');
@@ -868,52 +1104,55 @@
         })();
 
         (function initOverlayDateLabels() {
-            // 1. Satellites & Orbits — reads generatedAt written by opensatellites_data_BUILD.py
-            const satEl = document.getElementById('satellites-date-label');
-            const satRaw = window.SATELLITES_DATA && window.SATELLITES_DATA.generatedAt;
-            if (satEl && satRaw) {
-                const datePart = String(satRaw).split(' ')[0]; // "YYYY-MM-DD"
-                satEl.textContent = `(${datePart})`;
-                satEl.title = `CelesTrak TLE snapshot: ${satRaw}`;
-            }
-
-            // 2. Global Ocean Currents — populated from window.OCEAN_CURRENTS_DATA
-            const oceanEl = document.getElementById('oceancurrents-date-label');
-            const oceanModeEl = document.getElementById('oceancurrents-mode-info');
-            const oceanData = window.OCEAN_CURRENTS_DATA || null;
-
-            if (oceanData) {
-                const sourceStr = String(oceanData.source || '');
-                const seasonStr = String((oceanData.seasons && oceanData.seasons.summer) || '');
-
-                // Resolve YYYY-MM-DD from explicit date field, NetCDF filename in source, or season label
-                let isoDate = oceanData.date ? String(oceanData.date).trim() : '';
-                if (!isoDate) {
-                    const mCompact = sourceStr.match(/(19\d{2}|20\d{2})(\d{2})(\d{2})/);
-                    if (mCompact) isoDate = `${mCompact[1]}-${mCompact[2]}-${mCompact[3]}`;
-                }
-                if (!isoDate) {
-                    const mIso = seasonStr.match(/(19\d{2}|20\d{2})-(\d{2})-(\d{2})/);
-                    if (mIso) isoDate = `${mIso[1]}-${mIso[2]}-${mIso[3]}`;
+            window.refreshOverlayDateLabels = function () {
+                // 1. Satellites & Orbits — reads generatedAt written by opensatellites_data_BUILD.py
+                const satEl = document.getElementById('satellites-date-label');
+                const satRaw = window.SATELLITES_DATA && window.SATELLITES_DATA.generatedAt;
+                if (satEl && satRaw) {
+                    const datePart = String(satRaw).split(' ')[0]; // "YYYY-MM-DD"
+                    satEl.textContent = `(${datePart})`;
+                    satEl.title = `CelesTrak TLE snapshot: ${satRaw}`;
                 }
 
-                if (oceanEl && isoDate) {
-                    oceanEl.textContent = `(${isoDate})`;
-                    oceanEl.title = sourceStr || `NASA OSCAR snapshot: ${isoDate}`;
-                }
+                // 2. Global Ocean Currents — populated from window.OCEAN_CURRENTS_DATA
+                const oceanEl = document.getElementById('oceancurrents-date-label');
+                const oceanModeEl = document.getElementById('oceancurrents-mode-info');
+                const oceanData = window.OCEAN_CURRENTS_DATA || null;
 
-                if (oceanModeEl) {
-                    const labelText = seasonStr || (isoDate ? `NASA OSCAR (${isoDate})` : sourceStr);
-                    if (labelText) {
-                        oceanModeEl.innerHTML = '';
-                        oceanModeEl.append('Period: ');
-                        const b = document.createElement('b');
-                        b.className = 'text-slate-700';
-                        b.textContent = labelText;
-                        oceanModeEl.appendChild(b);
+                if (oceanData) {
+                    const sourceStr = String(oceanData.source || '');
+                    const seasonStr = String((oceanData.seasons && oceanData.seasons.summer) || '');
+
+                    let isoDate = oceanData.date ? String(oceanData.date).trim() : '';
+                    if (!isoDate) {
+                        const mCompact = sourceStr.match(/(19\d{2}|20\d{2})(\d{2})(\d{2})/);
+                        if (mCompact) isoDate = `${mCompact[1]}-${mCompact[2]}-${mCompact[3]}`;
+                    }
+                    if (!isoDate) {
+                        const mIso = seasonStr.match(/(19\d{2}|20\d{2})-(\d{2})-(\d{2})/);
+                        if (mIso) isoDate = `${mIso[1]}-${mIso[2]}-${mIso[3]}`;
+                    }
+
+                    if (oceanEl && isoDate) {
+                        oceanEl.textContent = `(${isoDate})`;
+                        oceanEl.title = sourceStr || `NASA OSCAR snapshot: ${isoDate}`;
+                    }
+
+                    if (oceanModeEl) {
+                        const labelText = seasonStr || (isoDate ? `NASA OSCAR (${isoDate})` : sourceStr);
+                        if (labelText) {
+                            oceanModeEl.innerHTML = '';
+                            oceanModeEl.append('Period: ');
+                            const b = document.createElement('b');
+                            b.className = 'text-slate-700';
+                            b.textContent = labelText;
+                            oceanModeEl.appendChild(b);
+                        }
                     }
                 }
-            }
+            };
+
+            window.refreshOverlayDateLabels();
 
             // 3. Global Cloud Cover — updates to current UTC date when toggled on or refreshed
             const cloudsEl = document.getElementById('clouds-date-label');
