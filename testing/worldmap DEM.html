@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DEM Elevation LUT Test (MapLibre v5.5)</title>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.css" />
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1d33; }
+
+        .panel {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            z-index: 10;
+            width: 360px;
+            max-height: calc(100vh - 24px);
+            overflow-y: auto;
+            background: rgba(15, 23, 42, 0.92);
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px;
+            font-size: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+        .panel-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .panel h1 { margin: 0; font-size: 14px; font-weight: 700; color: #f8fafc; }
+        .row { margin-bottom: 8px; }
+        .row label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; color: #cbd5e1; }
+        .row label .val { font-family: monospace; color: #7dd3fc; font-size: 11px; }
+        .inline { display: flex; gap: 6px; align-items: center; }
+        .inline input[type="range"] { flex: 1; min-width: 0; }
+        .mini-lbl { font-size: 10px; color: #94a3b8; white-space: nowrap; }
+        .mini-val { font-family: monospace; font-size: 10px; color: #7dd3fc; width: 34px; text-align: right; white-space: nowrap; }
+        .sec-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #93c5fd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 3px;
+        }
+        .sec-title.land { color: #86efac; }
+        .sec-title .val { font-family: monospace; font-weight: 500; text-transform: none; letter-spacing: 0; color: #7dd3fc; font-size: 10px; }
+        select {
+            width: 100%;
+            background: #1e293b;
+            color: #f1f5f9;
+            border: 1px solid #475569;
+            border-radius: 5px;
+            padding: 4px 7px;
+            font-size: 12px;
+        }
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: #38bdf8; }
+        input[type="checkbox"] { cursor: pointer; accent-color: #38bdf8; }
+        button {
+            background: #0284c7;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            padding: 5px 9px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        button:hover:not(:disabled) { background: #0369a1; }
+        button.secondary { background: #334155; }
+        button.secondary:hover:not(:disabled) { background: #475569; }
+        button.fit-global { background: #0f766e; }
+        button.fit-global:hover:not(:disabled) { background: #115e59; }
+        button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+        /* Custom colormap dropdown with inline gradient bars & focus ring */
+        .cmap-select { position: relative; flex: 1; min-width: 0; }
+        .cmap-trigger {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 3px;
+            padding: 4px 20px 4px 7px;
+            background: #1e293b;
+            color: #f1f5f9;
+            border: 1px solid #475569;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 500;
+            text-align: left;
+            position: relative;
+        }
+        .cmap-trigger:hover { background: #263449; }
+        .cmap-trigger:focus,
+        .cmap-trigger:focus-visible {
+            outline: 1px solid #38bdf8;
+            border-color: #38bdf8;
+        }
+        .cmap-arrow {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 10px;
+            pointer-events: none;
+        }
+        .cmap-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cmap-bar { height: 7px; border-radius: 3px; border: 1px solid rgba(148, 163, 184, 0.4); display: block; }
+        .cmap-menu {
+            position: absolute;
+            top: calc(100% + 3px);
+            left: 0;
+            right: 0;
+            z-index: 50;
+            max-height: 260px;
+            overflow-y: auto;
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            padding: 3px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+        }
+        .cmap-opt {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            padding: 5px 6px;
+            background: transparent;
+            color: #e2e8f0;
+            border: none;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+            text-align: left;
+        }
+        .cmap-opt:hover, .cmap-opt.active { background: #1e293b; }
+        .cmap-opt.active { outline: 1px solid #38bdf8; }
+
+        .sub-box {
+            margin-top: 5px;
+            padding: 6px 8px;
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid #334155;
+            border-radius: 6px;
+        }
+        .hidden { display: none !important; }
+        .divider { height: 1px; background: #334155; margin: 9px 0; }
+        .status { font-size: 10.5px; color: #94a3b8; font-family: monospace; line-height: 1.4; }
+        .hint { font-size: 10px; color: #94a3b8; margin-top: 3px; line-height: 1.3; }
+        .readout {
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            z-index: 10;
+            background: rgba(15, 23, 42, 0.9);
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .readout .elev { color: #4ade80; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+    <div class="panel">
+        <div class="panel-hdr">
+            <h1>DEM Elevation LUT Tester</h1>
+            <button id="btn-reset" class="secondary">Reset</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- ABOVE & BELOW SEA LEVEL COLORMAPS (Stacked) -->
+        <div class="row" style="margin-bottom:6px;">
+            <div class="sec-title land">
+                <span>Above Sea Level (&ge; 0 m)</span>
+                <span class="val" id="val-land-mode">Original</span>
+            </div>
+            <div class="cmap-select" id="land-cmap-select">
+                <button type="button" class="cmap-trigger" id="land-cmap-trigger" aria-haspopup="listbox" aria-expanded="false" title="Click or focus and use arrow keys to switch land colormap">
+                    <span class="cmap-label" id="land-cmap-label">QGIS colormap</span>
+                    <span class="cmap-bar" id="land-cmap-bar"></span>
+                    <span class="cmap-arrow">&#9662;</span>
+                </button>
+                <div class="cmap-menu hidden" id="land-cmap-menu" role="listbox"></div>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:8px;">
+            <div class="sec-title">
+                <span>Below Sea Level (&lt; 0 m)</span>
+                <span class="val" id="val-sea-mode">Slate</span>
+            </div>
+            <div class="cmap-select" id="sea-cmap-select">
+                <button type="button" class="cmap-trigger" id="sea-cmap-trigger" aria-haspopup="listbox" aria-expanded="false" title="Click or focus and use arrow keys to switch ocean colormap">
+                    <span class="cmap-label" id="sea-cmap-label">Abyssal Slate</span>
+                    <span class="cmap-bar" id="sea-cmap-bar"></span>
+                    <span class="cmap-arrow">&#9662;</span>
+                </button>
+                <div class="cmap-menu hidden" id="sea-cmap-menu" role="listbox"></div>
+            </div>
+        </div>
+
+        <!-- Land Saturation, Brightness & Stretch Controls -->
+        <div class="row">
+            <div class="inline" style="gap:6px;">
+                <span class="mini-lbl" style="color:#86efac;">Land:</span>
+                <div class="inline" style="flex:1; min-width:0; gap:4px;">
+                    <span class="mini-lbl">Sat</span>
+                    <input type="range" id="land-sat" min="0" max="200" step="1" value="100" title="Land saturation (0–200%, double-click to reset)" />
+                    <span class="mini-val" id="val-land-sat">100%</span>
+                </div>
+                <div class="inline" style="flex:1; min-width:0; gap:4px;">
+                    <span class="mini-lbl">Brt</span>
+                    <input type="range" id="land-bright" min="10" max="200" step="1" value="100" title="Land brightness (10–200%, double-click to reset)" />
+                    <span class="mini-val" id="val-land-bright">100%</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <label>Land Stretch (Min &le; Max) <span class="val" id="val-land-stretch">0 – 7630 m</span></label>
+            <div class="inline">
+                <span class="mini-lbl">Min</span>
+                <input type="range" id="land-stretch-min" min="0" max="7630" step="1" value="0" />
+                <input type="range" id="land-stretch-max" min="0" max="7630" step="1" value="7630" />
+                <span class="mini-lbl">Max</span>
+            </div>
+            <div class="inline" style="margin-top:5px;">
+                <span class="mini-lbl">Scale</span>
+                <select id="land-scale-curve" style="flex:1;">
+                    <option value="linear" selected>Linear (Exact)</option>
+                    <option value="sqrt">Lowland Boost (Sqrt)</option>
+                </select>
+            </div>
+            <div class="inline" style="margin-top:5px; flex-wrap:wrap;">
+                <button id="btn-fit-land" title="Fit land stretch range to P2–P98 of visible pixels (>= 0 m)">Fit Land</button>
+                <button id="btn-fit-global" class="fit-global" disabled title="Return land stretch range to global bounds (0–7630 m)">Fit Global</button>
+                <label class="inline" style="margin:0; gap:4px; font-size:11px; color:#cbd5e1;" title="Auto-fits P2–P98 of >= 0 m land pixels only; unchecking restores 0–7630 m">
+                    <input type="checkbox" id="chk-autofit" />
+                    Auto-Fit
+                </label>
+            </div>
+            <div id="land-stats" class="hint">Fits P2–P98 of visible land pixels (&ge; 0 m); ocean stays independent.</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Hillshade Enhancement (AWS Terrarium only, 4-light dir & Ocean shade on same row) -->
+        <div class="row">
+            <label>
+                <span class="inline" style="gap:5px;">
+                    <input type="checkbox" id="chk-hillshade" checked />
+                    Hillshade Enhancement
+                </span>
+                <span class="val" id="val-hs-opacity">100%</span>
+            </label>
+            <div id="hs-controls" class="sub-box">
+                <div class="inline" style="margin-bottom:6px;">
+                    <span class="mini-lbl">Strength</span>
+                    <input type="range" id="hs-opacity" min="10" max="100" step="1" value="100" />
+                </div>
+                <div class="inline" style="gap:14px; margin-bottom:2px;">
+                    <label class="inline" style="margin:0; justify-content:flex-start; gap:5px; font-size:11px; color:#cbd5e1;" title="Uses MapLibre 5.5+ 4-light multidirectional hillshade">
+                        <input type="checkbox" id="chk-multidir" checked />
+                        4-light dir
+                    </label>
+                    <label class="inline" style="margin:0; justify-content:flex-start; gap:5px; font-size:11px; color:#cbd5e1;" title="Uncheck to hide hillshading below 0 m (or at/below Flood Level when Flood is enabled)">
+                        <input type="checkbox" id="chk-ocean-hs" />
+                        Ocean shade
+                    </label>
+                </div>
+                <div id="hs-note" class="hint">AWS Terrarium (Z0–15) &middot; 4-light dir &middot; Ocean shade hidden &lt; 0 m.</div>
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="row">
+            <label>
+                <span class="inline" style="gap:5px;">
+                    <input type="checkbox" id="chk-flood" />
+                    Flood / Sea Level
+                </span>
+                <span class="val" id="val-flood">0 m</span>
+            </label>
+            <input type="range" id="flood-level" min="-415" max="2000" step="5" value="0" />
+        </div>
+
+        <div class="row">
+            <label>
+                <span class="inline" style="gap:5px;">
+                    <input type="checkbox" id="chk-slice" />
+                    Highlight Band
+                </span>
+                <span class="val" id="val-slice">1000 – 1500 m</span>
+            </label>
+            <div class="inline">
+                <input type="range" id="slice-min" min="-11000" max="7630" step="10" value="1000" />
+                <input type="range" id="slice-max" min="-11000" max="7630" step="10" value="1500" />
+            </div>
+        </div>
+
+        <div class="row">
+            <label>Layer Opacity <span class="val" id="val-opacity">100%</span></label>
+            <input type="range" id="opacity" min="10" max="100" step="1" value="100" />
+        </div>
+
+        <div class="divider"></div>
+        <div id="status" class="status">Initializing...</div>
+    </div>
+
+    <div class="readout" id="readout">
+        Lat: <span id="r-lat">—</span> &nbsp;Lon: <span id="r-lon">—</span> &nbsp;|&nbsp;
+        Z: <span id="r-zoom">2.0</span> &nbsp;|&nbsp;
+        Elev: <span class="elev" id="r-elev">—</span>
+    </div>
+
+    <script src="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.js"></script>
+    <script>
+        // AWS Open Data Terrarium elevation endpoint (256 px, up to Z15)
+        const AWS_TERRARIUM_URL =
+            'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+        const TILE_SIZE = 256;
+        const MAX_NATIVE_ZOOM = 15;
+
+        // Full LUT domain (-11000 to 7630 m), split cleanly at 0 m
+        const LUT_MIN = -11000;
+        const LUT_MAX = 7630;
+        const LUT_LEN = LUT_MAX - LUT_MIN + 1;
+        const LAND_MIN = 0;
+        const LAND_MAX = 7630;
+        const SEA_MIN = -11000;
+        const SEA_MAX = 0;
+        const SEA_SPAN = SEA_MAX - SEA_MIN;
+        const NODATA_SENTINEL = -32768;
+        const MAX_CACHE_TILES = 300;
+        const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
+
+        function packRGBA(r, g, b, a) {
+            return (IS_LITTLE_ENDIAN
+                ? (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255))
+                : (((r & 255) << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255))) >>> 0;
+        }
+
+        function normalizeRawStops(raw) {
+            const sorted = raw.slice().sort((a, b) => a[0] - b[0]);
+            const minV = sorted[0][0];
+            const span = Math.max(1e-6, sorted[sorted.length - 1][0] - minV);
+            return sorted.map(([v, r, g, b]) => [(v - minV) / span, [r, g, b]]);
+        }
+
+        // QGIS Land (>= 0 m): embedded stops from colormap_2.txt (50% sat) + rock-to-white snow caps
+        const QGIS_LAND_RAW = [
+            [0,     50,  40,  73],
+            [30,    73,  76, 129],
+            [70,    88, 106, 166],
+            [113,   97, 127, 186],
+            [152,  103, 146, 198],
+            [200,  100, 171, 198],
+            [254,   99, 193, 189],
+            [301,  105, 206, 182],
+            [353,  135, 225, 167],
+            [400,  157, 232, 156],
+            [458,  178, 236, 146],
+            [550,  198, 234, 137],
+            [653,  211, 226, 134],
+            [797,  217, 215, 132],
+            [992,  221, 193, 126],
+            [1211, 216, 175, 116],
+            [1470, 213, 166, 110],
+            [1742, 208, 154, 102],
+            [2022, 192, 126,  82],
+            [2375, 180, 107,  69],
+            [2708, 174,  98,  63],
+            [3013, 148,  67,  44],
+            [3399, 119,  42,  29],
+            [3840,  92,  25,  20],
+            [4540,  88,  23,  19],
+            [4993,  77,  18,  17],
+            [5645,  76,  17,  16],
+            [5750, 120, 113, 111],
+            [5950, 161, 160, 162],
+            [6200, 200, 202, 206],
+            [6500, 228, 230, 233],
+            [6950, 243, 245, 247],
+            [7630, 255, 255, 255]
+        ];
+
+        // QGIS Split (< 0 m): negative stops from colormap_2.txt (bathymetry + -410..-5 depressions)
+        const QGIS_SEA_RAW = [
+            [-11000,  4,   6,  12],
+            [-9000,   9,  14,  26],
+            [-7000,  16,  25,  44],
+            [-5500,  26,  41,  67],
+            [-4500,  37,  58,  89],
+            [-3500,  51,  79, 113],
+            [-2500,  68, 103, 136],
+            [-1500,  88, 128, 158],
+            [-800,  110, 151, 177],
+            [-500,  130, 171, 193],
+            [-420,  138, 179, 200],
+            [-410,   65,  14,  54],
+            [-300,   65,  14,  54],
+            [-250,   58,  12,  48],
+            [-150,   89,  19,  74],
+            [-50,   107,  23,  89],
+            [-10,   162,  34, 134],
+            [-5,      0,   0,   0]
+        ];
+
+        const LAND_PALETTES = {
+            qgis: normalizeRawStops(QGIS_LAND_RAW),
+            adaptive: [
+                [0.00, [36, 92, 104]],
+                [0.14, [58, 134, 92]],
+                [0.32, [126, 178, 92]],
+                [0.50, [218, 206, 128]],
+                [0.68, [196, 142, 82]],
+                [0.83, [148, 96, 70]],
+                [0.93, [192, 186, 184]],
+                [1.00, [248, 250, 252]]
+            ],
+            reliefContrast: [
+                [0.00, [48, 96, 176]],
+                [0.20, [52, 168, 190]],
+                [0.42, [92, 200, 122]],
+                [0.62, [238, 214, 96]],
+                [0.82, [224, 118, 66]],
+                [1.00, [180, 52, 62]]
+            ],
+            hypsometric: [
+                [0.00, [34, 94, 108]],
+                [0.05, [46, 139, 87]],
+                [0.18, [120, 178, 92]],
+                [0.35, [224, 214, 128]],
+                [0.58, [179, 128, 76]],
+                [0.78, [132, 94, 78]],
+                [0.92, [215, 215, 220]],
+                [1.00, [252, 252, 255]]
+            ],
+            viridis: [
+                [0.00, [68, 1, 84]],
+                [0.25, [59, 82, 139]],
+                [0.50, [33, 145, 140]],
+                [0.75, [94, 201, 98]],
+                [1.00, [253, 231, 37]]
+            ],
+            grayscale: [
+                [0.00, [20, 20, 20]],
+                [1.00, [245, 245, 245]]
+            ]
+        };
+
+        const LAND_ITEMS = [
+            ['qgis', 'QGIS colormap'],
+            ['adaptive', 'Adaptive Terrain'],
+            ['reliefContrast', 'Relief Contrast'],
+            ['hypsometric', 'Hypsometric'],
+            ['viridis', 'Viridis'],
+            ['grayscale', 'Grayscale']
+        ];
+
+        const LAND_BADGES = {
+            qgis: 'Original',
+            adaptive: 'Adaptive',
+            reliefContrast: 'Contrast',
+            hypsometric: 'Hypsometric',
+            viridis: 'Viridis',
+            grayscale: 'Gray'
+        };
+
+        const SEA_PALETTES = {
+            bathyBlues: normalizeRawStops([
+                [-11000,   4,   6,  12],
+                [-9000,    9,  14,  26],
+                [-7000,   16,  25,  44],
+                [-5500,   26,  41,  67],
+                [-4500,   37,  58,  89],
+                [-3500,   51,  79, 113],
+                [-2500,   68, 103, 136],
+                [-1500,   88, 128, 158],
+                [-800,   110, 151, 177],
+                [-500,   130, 171, 193],
+                [-200,   144, 185, 206],
+                [0,      156, 196, 214]
+            ]),
+            gebco: normalizeRawStops([
+                [-11000,   6,  12,  34],
+                [-7000,   14,  34,  72],
+                [-5000,   24,  58, 108],
+                [-3500,   38,  88, 140],
+                [-2000,   56, 124, 168],
+                [-1000,   82, 158, 190],
+                [-400,   114, 188, 208],
+                [-200,   144, 210, 216],
+                [-50,    176, 226, 222],
+                [0,      198, 236, 228]
+            ]),
+            abyssalSlate: normalizeRawStops([
+                [-11000,  15,  20,  28],
+                [-6500,   28,  38,  52],
+                [-4500,   44,  58,  76],
+                [-3000,   64,  80,  98],
+                [-1500,   88, 106, 124],
+                [-500,   118, 136, 152],
+                [-150,   148, 164, 178],
+                [0,      172, 186, 198]
+            ]),
+            bathyGray: normalizeRawStops([
+                [-11000,  12,  14,  18],
+                [-5500,   46,  50,  56],
+                [-3000,   86,  92,  98],
+                [-1000,  134, 140, 146],
+                [-200,   176, 182, 188],
+                [0,      208, 212, 218]
+            ]),
+            qgisSea: normalizeRawStops(QGIS_SEA_RAW),
+            flatOceanBlack: normalizeRawStops([
+                [-11000,   0,   0,   0],
+                [0,        0,   0,   0]
+            ]),
+            flatOcean: normalizeRawStops([
+                [-11000,  32,  74, 118],
+                [0,       32,  74, 118]
+            ])
+        };
+
+        const SEA_ITEMS = [
+            ['bathyBlues', 'Bathymetry Blues'],
+            ['gebco', 'GEBCO Teal-Blue'],
+            ['abyssalSlate', 'Abyssal Slate'],
+            ['bathyGray', 'Bathymetry Grayscale'],
+            ['qgisSea', 'QGIS Split (< 0 m)'],
+            ['flatOceanBlack', 'Flat Ocean Black'],
+            ['flatOcean', 'Flat Ocean Blue']
+        ];
+
+        const SEA_BADGES = {
+            bathyBlues: 'Blues',
+            gebco: 'GEBCO',
+            abyssalSlate: 'Slate',
+            bathyGray: 'Gray',
+            qgisSea: 'Split',
+            flatOceanBlack: 'Black',
+            flatOcean: 'Flat Blue'
+        };
+
+        function sampleRamp(stops, t) {
+            if (t <= 0) return stops[0][1];
+            if (t >= 1) return stops[stops.length - 1][1];
+            for (let i = 1; i < stops.length; i++) {
+                if (t <= stops[i][0]) {
+                    const [t0, c0] = stops[i - 1];
+                    const [t1, c1] = stops[i];
+                    const f = (t - t0) / Math.max(1e-6, t1 - t0);
+                    return [
+                        Math.round(c0[0] + (c1[0] - c0[0]) * f),
+                        Math.round(c0[1] + (c1[1] - c0[1]) * f),
+                        Math.round(c0[2] + (c1[2] - c0[2]) * f)
+                    ];
+                }
+            }
+            return stops[stops.length - 1][1];
+        }
+
+        function applyColorAdjust(rgb, satPct, brightPct) {
+            if (satPct === 100 && brightPct === 100) return rgb;
+            const s = satPct / 100;
+            const br = brightPct / 100;
+            let r = rgb[0];
+            let g = rgb[1];
+            let b = rgb[2];
+            if (s !== 1) {
+                const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                r = luma + (r - luma) * s;
+                g = luma + (g - luma) * s;
+                b = luma + (b - luma) * s;
+            }
+            r = Math.round(r * br);
+            g = Math.round(g * br);
+            b = Math.round(b * br);
+            return [
+                r < 0 ? 0 : (r > 255 ? 255 : r),
+                g < 0 ? 0 : (g > 255 ? 255 : g),
+                b < 0 ? 0 : (b > 255 ? 255 : b)
+            ];
+        }
+
+        function buildGradientCSS(stops, satPct = 100, brightPct = 100) {
+            const stride = Math.max(1, Math.ceil((stops.length - 1) / 48));
+            const parts = [];
+            for (let i = 0; i < stops.length; i += stride) {
+                const [t, rawRgb] = stops[i];
+                const [r, g, b] = applyColorAdjust(rawRgb, satPct, brightPct);
+                parts.push(`rgb(${r},${g},${b}) ${(t * 100).toFixed(1)}%`);
+            }
+            const last = stops[stops.length - 1];
+            if ((stops.length - 1) % stride !== 0) {
+                const [r, g, b] = applyColorAdjust(last[1], satPct, brightPct);
+                parts.push(`rgb(${r},${g},${b}) ${(last[0] * 100).toFixed(1)}%`);
+            }
+            return `linear-gradient(to right, ${parts.join(', ')})`;
+        }
+
+        // State
+        const lut = new Uint32Array(LUT_LEN);
+        const tileCache = new Map();
+        const inFlight = new Map();
+        let emptyPngBuffer = null;
+        let lutVersion = 0;
+        let lastMaskVersion = 0;
+        let redrawTimer = null;
+        let loadedTiles = 0;
+        let fracTilesCount = 0;
+        let pendingAutoFit = false;
+        let currentDemHsLayerKey = null;
+
+        const state = {
+            landPalette: 'qgis',
+            landScaleCurve: 'linear',
+            landStretchMin: LAND_MIN,
+            landStretchMax: LAND_MAX,
+            seaPalette: 'abyssalSlate',
+            autoFitScreen: false,
+            isLandFitted: false,
+            hillshadeOn: true,
+            hillshadeOpacity: 100,
+            multidirectional: true,
+            oceanShade: false,
+            layerOpacity: 100,
+            floodOn: false,
+            floodLevel: 0,
+            sliceOn: false,
+            sliceMin: 1000,
+            sliceMax: 1500
+        };
+
+        const landAdjust = {};
+        for (const [key] of LAND_ITEMS) landAdjust[key] = { sat: 100, bright: 100 };
+
+        function getLandAdjust(key) {
+            if (!landAdjust[key]) landAdjust[key] = { sat: 100, bright: 100 };
+            return landAdjust[key];
+        }
+
+        function syncLandAdjustUI() {
+            const la = getLandAdjust(state.landPalette);
+            document.getElementById('land-sat').value = la.sat;
+            document.getElementById('land-bright').value = la.bright;
+            document.getElementById('val-land-sat').textContent = `${la.sat}%`;
+            document.getElementById('val-land-bright').textContent = `${la.bright}%`;
+        }
+
+        function closeAllCmapMenus() {
+            document.querySelectorAll('.cmap-menu').forEach((m) => m.classList.add('hidden'));
+            document.querySelectorAll('.cmap-trigger').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+        }
+
+        function createCmapDropdown({ triggerId, labelId, barId, menuId, items, palettes, getAdjustFn, getActive, onSelect }) {
+            const trigger = document.getElementById(triggerId);
+            const labelEl = document.getElementById(labelId);
+            const barEl = document.getElementById(barId);
+            const menu = document.getElementById(menuId);
+            const labelMap = Object.fromEntries(items);
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasHidden = menu.classList.contains('hidden');
+                closeAllCmapMenus();
+                if (wasHidden) {
+                    menu.classList.remove('hidden');
+                    trigger.setAttribute('aria-expanded', 'true');
+                    const activeBtn = menu.querySelector('.cmap-opt.active');
+                    if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest' });
+                }
+            });
+
+            // Arrow keys & Home/End step through colormap options while the dropdown has focus
+            trigger.addEventListener('keydown', (e) => {
+                const k = e.key;
+                if (
+                    k !== 'ArrowDown' && k !== 'ArrowUp' &&
+                    k !== 'ArrowRight' && k !== 'ArrowLeft' &&
+                    k !== 'Home' && k !== 'End'
+                ) {
+                    return;
+                }
+                e.preventDefault();
+                const curIdx = items.findIndex(([itemKey]) => itemKey === getActive());
+                let nextIdx = curIdx >= 0 ? curIdx : 0;
+                if (k === 'ArrowDown' || k === 'ArrowRight') {
+                    nextIdx = Math.min(items.length - 1, nextIdx + 1);
+                } else if (k === 'ArrowUp' || k === 'ArrowLeft') {
+                    nextIdx = Math.max(0, nextIdx - 1);
+                } else if (k === 'Home') {
+                    nextIdx = 0;
+                } else if (k === 'End') {
+                    nextIdx = items.length - 1;
+                }
+                if (nextIdx !== curIdx) {
+                    onSelect(items[nextIdx][0], e.repeat);
+                }
+            });
+
+            return function render() {
+                const activeKey = getActive();
+                const curAdj = getAdjustFn(activeKey);
+                labelEl.textContent = labelMap[activeKey] || activeKey;
+                barEl.style.background = buildGradientCSS(palettes[activeKey], curAdj.sat, curAdj.bright);
+
+                menu.innerHTML = '';
+                for (const [key, label] of items) {
+                    const adj = getAdjustFn(key);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'cmap-opt' + (activeKey === key ? ' active' : '');
+                    btn.setAttribute('role', 'option');
+                    btn.setAttribute('aria-selected', String(activeKey === key));
+
+                    const lbl = document.createElement('span');
+                    lbl.className = 'cmap-label';
+                    lbl.textContent = label;
+                    const bar = document.createElement('span');
+                    bar.className = 'cmap-bar';
+                    bar.style.background = buildGradientCSS(palettes[key], adj.sat, adj.bright);
+
+                    btn.append(lbl, bar);
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        closeAllCmapMenus();
+                        trigger.focus();
+                        onSelect(key, false);
+                    });
+                    menu.appendChild(btn);
+                }
+
+                if (!menu.classList.contains('hidden')) {
+                    const activeBtn = menu.querySelector('.cmap-opt.active');
+                    if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest' });
+                }
+            };
+        }
+
+        const noAdjust = () => ({ sat: 100, bright: 100 });
+
+        const renderLandDropdown = createCmapDropdown({
+            triggerId: 'land-cmap-trigger',
+            labelId: 'land-cmap-label',
+            barId: 'land-cmap-bar',
+            menuId: 'land-cmap-menu',
+            items: LAND_ITEMS,
+            palettes: LAND_PALETTES,
+            getAdjustFn: getLandAdjust,
+            getActive: () => state.landPalette,
+            onSelect: (key, isRepeat) => {
+                state.landPalette = key;
+                syncLandAdjustUI();
+                if (!isRepeat && state.autoFitScreen) applyLandRange(false);
+                else scheduleRedraw(!isRepeat);
+            }
+        });
+
+        const renderSeaDropdown = createCmapDropdown({
+            triggerId: 'sea-cmap-trigger',
+            labelId: 'sea-cmap-label',
+            barId: 'sea-cmap-bar',
+            menuId: 'sea-cmap-menu',
+            items: SEA_ITEMS,
+            palettes: SEA_PALETTES,
+            getAdjustFn: noAdjust,
+            getActive: () => state.seaPalette,
+            onSelect: (key, isRepeat) => {
+                state.seaPalette = key;
+                scheduleRedraw(!isRepeat);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.cmap-select')) closeAllCmapMenus();
+        });
+        document.addEventListener('focusin', (e) => {
+            document.querySelectorAll('.cmap-select').forEach((sel) => {
+                if (!sel.contains(e.target)) {
+                    const m = sel.querySelector('.cmap-menu');
+                    const t = sel.querySelector('.cmap-trigger');
+                    if (m) m.classList.add('hidden');
+                    if (t) t.setAttribute('aria-expanded', 'false');
+                }
+            });
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const openMenu = document.querySelector('.cmap-menu:not(.hidden)');
+                if (openMenu) {
+                    const trigger = openMenu.closest('.cmap-select')?.querySelector('.cmap-trigger');
+                    closeAllCmapMenus();
+                    if (trigger) trigger.focus();
+                }
+            }
+        });
+
+        function updateStatus() {
+            const bTag = fracTilesCount > 0 ? `B=frac (${fracTilesCount})` : 'B=0';
+            document.getElementById('status').textContent =
+                `Tiles: ${loadedTiles} (${bTag}) | Cache: ${tileCache.size}/${MAX_CACHE_TILES}`;
+        }
+
+        function getFloodColorPacked() {
+            if (state.seaPalette === 'flatOceanBlack') return packRGBA(0, 0, 0, 255);
+            if (state.seaPalette === 'flatOcean') return packRGBA(32, 74, 118, 255);
+            return packRGBA(37, 130, 210, 255);
+        }
+
+        function rebuildLUT() {
+            const landStops = LAND_PALETTES[state.landPalette] || LAND_PALETTES.qgis;
+            const seaStops = SEA_PALETTES[state.seaPalette] || SEA_PALETTES.abyssalSlate;
+            const la = getLandAdjust(state.landPalette);
+
+            const lMin = state.landStretchMin;
+            const lMax = state.landStretchMax;
+            const lSpan = Math.max(1, lMax - lMin);
+            const useSqrt = (state.landScaleCurve === 'sqrt');
+
+            const bMin = Math.min(state.sliceMin, state.sliceMax);
+            const bMax = Math.max(state.sliceMin, state.sliceMax);
+            const floodCol = getFloodColorPacked();
+
+            for (let i = 0; i < lut.length; i++) {
+                const h = LUT_MIN + i;
+                if (state.floodOn && h <= state.floodLevel) {
+                    lut[i] = floodCol;
+                    continue;
+                }
+
+                let rgb;
+                if (h < 0) {
+                    let t = (h - SEA_MIN) / SEA_SPAN;
+                    if (t < 0) t = 0;
+                    else if (t > 1) t = 1;
+                    rgb = sampleRamp(seaStops, t);
+                } else {
+                    let t = (lMin === lMax) ? (h < lMin ? 0 : 1) : ((h - lMin) / lSpan);
+                    if (t < 0) t = 0;
+                    else if (t > 1) t = 1;
+                    if (useSqrt) t = Math.sqrt(t);
+                    rgb = applyColorAdjust(sampleRamp(landStops, t), la.sat, la.bright);
+                }
+
+                const alpha = (state.sliceOn && (h < bMin || h > bMax)) ? 45 : 255;
+                lut[i] = packRGBA(rgb[0], rgb[1], rgb[2], alpha);
+            }
+
+            document.getElementById('val-land-mode').textContent =
+                LAND_BADGES[state.landPalette] || state.landPalette;
+            document.getElementById('val-sea-mode').textContent =
+                SEA_BADGES[state.seaPalette] || state.seaPalette;
+
+            renderLandDropdown();
+            renderSeaDropdown();
+        }
+
+        async function getEmptyPngCopy() {
+            if (!emptyPngBuffer) {
+                const c = document.createElement('canvas');
+                c.width = 1;
+                c.height = 1;
+                const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+                emptyPngBuffer = await blob.arrayBuffer();
+            }
+            return emptyPngBuffer.slice(0);
+        }
+
+        function cacheSet(key, entry) {
+            if (tileCache.has(key)) {
+                const prev = tileCache.get(key);
+                if (prev) {
+                    loadedTiles--;
+                    if (prev.fracB) fracTilesCount--;
+                }
+                tileCache.delete(key);
+            }
+            tileCache.set(key, entry);
+            if (entry) {
+                loadedTiles++;
+                if (entry.fracB) fracTilesCount++;
+            }
+            if (tileCache.size > MAX_CACHE_TILES) {
+                const oldestKey = tileCache.keys().next().value;
+                const old = tileCache.get(oldestKey);
+                if (old) {
+                    loadedTiles--;
+                    if (old.fracB) fracTilesCount--;
+                }
+                tileCache.delete(oldestKey);
+            }
+            updateStatus();
+        }
+
+        function fetchAndDecodeTile(z, x, y) {
+            const key = `${z}/${x}/${y}`;
+            if (tileCache.has(key)) return Promise.resolve(tileCache.get(key));
+            if (inFlight.has(key)) return inFlight.get(key);
+
+            const realUrl = AWS_TERRARIUM_URL
+                .replace('{z}', z)
+                .replace('{x}', x)
+                .replace('{y}', y);
+
+            const p = (async () => {
+                try {
+                    const resp = await fetch(realUrl);
+                    if (!resp.ok) {
+                        cacheSet(key, null);
+                        return null;
+                    }
+                    const blob = await resp.blob();
+                    const bitmap = await createImageBitmap(blob);
+                    const w = bitmap.width;
+                    const h = bitmap.height;
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    const ctx = c.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(bitmap, 0, 0);
+                    if (typeof bitmap.close === 'function') bitmap.close();
+
+                    const rgba = ctx.getImageData(0, 0, w, h).data;
+                    const count = w * h;
+                    const elev = new Int16Array(count);
+                    const fracB = new Uint8Array(count);
+                    let anyFrac = false;
+
+                    for (let i = 0; i < count; i++) {
+                        const idx = i * 4;
+                        const r = rgba[idx];
+                        const g = rgba[idx + 1];
+                        const b = rgba[idx + 2];
+                        if (r === 0 && g === 0 && b === 0) {
+                            elev[i] = NODATA_SENTINEL;
+                            fracB[i] = 0;
+                        } else {
+                            elev[i] = ((r << 8) + g) - 32768;
+                            fracB[i] = b;
+                            if (b !== 0) anyFrac = true;
+                        }
+                    }
+                    const entry = { w, h, data: elev, fracB: anyFrac ? fracB : null };
+                    cacheSet(key, entry);
+                    return entry;
+                } catch (err) {
+                    console.warn('Tile load error:', realUrl, err);
+                    return null;
+                } finally {
+                    inFlight.delete(key);
+                }
+            })();
+
+            inFlight.set(key, p);
+            return p;
+        }
+
+        async function renderEntryToPngBuffer(entry) {
+            const c = document.createElement('canvas');
+            c.width = entry.w;
+            c.height = entry.h;
+            const ctx = c.getContext('2d');
+            const imgData = ctx.createImageData(entry.w, entry.h);
+            const buf32 = new Uint32Array(imgData.data.buffer);
+            const elev = entry.data;
+            const maxIdx = lut.length - 1;
+
+            for (let i = 0; i < elev.length; i++) {
+                const h = elev[i];
+                if (h === NODATA_SENTINEL) {
+                    buf32[i] = 0;
+                } else {
+                    let idx = h - LUT_MIN;
+                    if (idx < 0) idx = 0;
+                    else if (idx > maxIdx) idx = maxIdx;
+                    buf32[i] = lut[idx];
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+            const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+            return await blob.arrayBuffer();
+        }
+
+        // Covers hillshading below 0 m (or <= floodLevel when Flood / Sea Level is checked)
+        async function renderEntryToOceanMaskPngBuffer(entry) {
+            const elev = entry.data;
+            const floodOn = state.floodOn;
+            const cutoff = state.floodLevel;
+
+            let hasMasked = false;
+            for (let i = 0; i < elev.length; i++) {
+                const h = elev[i];
+                if (h !== NODATA_SENTINEL && (floodOn ? h <= cutoff : h < 0)) {
+                    hasMasked = true;
+                    break;
+                }
+            }
+            if (!hasMasked) return await getEmptyPngCopy();
+
+            const c = document.createElement('canvas');
+            c.width = entry.w;
+            c.height = entry.h;
+            const ctx = c.getContext('2d');
+            const imgData = ctx.createImageData(entry.w, entry.h);
+            const buf32 = new Uint32Array(imgData.data.buffer);
+            const maxIdx = lut.length - 1;
+
+            for (let i = 0; i < elev.length; i++) {
+                const h = elev[i];
+                if (h !== NODATA_SENTINEL && (floodOn ? h <= cutoff : h < 0)) {
+                    let idx = h - LUT_MIN;
+                    if (idx < 0) idx = 0;
+                    else if (idx > maxIdx) idx = maxIdx;
+                    buf32[i] = lut[idx];
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+            const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+            return await blob.arrayBuffer();
+        }
+
+        maplibregl.addProtocol('demlut', async (params) => {
+            const m = params.url.match(/^demlut:\/\/v\d+\/(\d+)\/(\d+)\/(\d+)$/);
+            if (!m) return { data: await getEmptyPngCopy() };
+            const entry = await fetchAndDecodeTile(+m[1], +m[2], +m[3]);
+            if (!entry) return { data: await getEmptyPngCopy() };
+            return { data: await renderEntryToPngBuffer(entry) };
+        });
+
+        maplibregl.addProtocol('demmask', async (params) => {
+            const m = params.url.match(/^demmask:\/\/v\d+\/(\d+)\/(\d+)\/(\d+)$/);
+            if (!m) return { data: await getEmptyPngCopy() };
+            const entry = await fetchAndDecodeTile(+m[1], +m[2], +m[3]);
+            if (!entry) return { data: await getEmptyPngCopy() };
+            return { data: await renderEntryToOceanMaskPngBuffer(entry) };
+        });
+
+        function buildDemHillshadePaint(exag, isMulti) {
+            if (isMulti) {
+                return {
+                    'hillshade-method': 'multidirectional',
+                    'hillshade-exaggeration': exag,
+                    'hillshade-illumination-direction': [270, 315, 0, 45],
+                    'hillshade-illumination-altitude': [30, 30, 30, 30],
+                    'hillshade-highlight-color': ['#ffffff', '#ffffff', '#ffffff', '#ffffff'],
+                    'hillshade-shadow-color': ['#1e293b', '#1e293b', '#1e293b', '#1e293b']
+                };
+            }
+            return {
+                'hillshade-method': 'standard',
+                'hillshade-exaggeration': exag,
+                'hillshade-shadow-color': '#1e293b',
+                'hillshade-highlight-color': '#ffffff',
+                'hillshade-accent-color': '#334155'
+            };
+        }
+
+        rebuildLUT();
+
+        const map = new maplibregl.Map({
+            container: 'map',
+            center: [0, 20],
+            zoom: 2,
+            maxZoom: 16,
+            style: {
+                version: 8,
+                sources: {
+                    'dem-lut': {
+                        type: 'raster',
+                        tiles: [`demlut://v${lutVersion}/{z}/{x}/{y}`],
+                        tileSize: TILE_SIZE,
+                        maxzoom: MAX_NATIVE_ZOOM
+                    },
+                    'dem-hillshade-aws': {
+                        type: 'raster-dem',
+                        tiles: [AWS_TERRARIUM_URL],
+                        tileSize: TILE_SIZE,
+                        maxzoom: MAX_NATIVE_ZOOM,
+                        encoding: 'terrarium',
+                        attribution: 'Terrain Tiles &copy; Mapzen / AWS Open Data'
+                    },
+                    'dem-ocean-mask': {
+                        type: 'raster',
+                        tiles: [`demmask://v${lutVersion}/{z}/{x}/{y}`],
+                        tileSize: TILE_SIZE,
+                        maxzoom: MAX_NATIVE_ZOOM
+                    }
+                },
+                layers: [
+                    {
+                        id: 'ocean-bg',
+                        type: 'background',
+                        paint: { 'background-color': '#0b1d33' }
+                    },
+                    {
+                        id: 'dem-lut-layer',
+                        type: 'raster',
+                        source: 'dem-lut',
+                        paint: {
+                            'raster-opacity': 1.0,
+                            'raster-fade-duration': 0
+                        }
+                    },
+                    {
+                        id: 'active-dem-hillshade',
+                        type: 'hillshade',
+                        source: 'dem-hillshade-aws',
+                        layout: { visibility: 'visible' },
+                        paint: buildDemHillshadePaint(1.0, true)
+                    },
+                    {
+                        id: 'dem-ocean-mask',
+                        type: 'raster',
+                        source: 'dem-ocean-mask',
+                        layout: { visibility: 'visible' },
+                        paint: {
+                            'raster-opacity': 1.0,
+                            'raster-fade-duration': 0
+                        }
+                    }
+                ]
+            }
+        });
+        currentDemHsLayerKey = 'multi';
+
+        map.addControl(new maplibregl.NavigationControl(), 'top-right');
+
+        function scheduleRedraw(immediate = false) {
+            rebuildLUT();
+            const apply = () => {
+                redrawTimer = null;
+                const src = map.getSource('dem-lut');
+                if (!src) return;
+                lutVersion++;
+                src.setTiles([`demlut://v${lutVersion}/{z}/{x}/{y}`]);
+                const maskSrc = map.getSource('dem-ocean-mask');
+                if (maskSrc && state.hillshadeOn && !state.oceanShade) {
+                    maskSrc.setTiles([`demmask://v${lutVersion}/{z}/{x}/{y}`]);
+                    lastMaskVersion = lutVersion;
+                }
+            };
+            if (immediate) {
+                if (redrawTimer) clearTimeout(redrawTimer);
+                apply();
+            } else if (!redrawTimer) {
+                redrawTimer = setTimeout(apply, 60);
+            }
+        }
+
+        function ensureDemHillshadeLayer(visible, exag, isMulti) {
+            const desiredKey = isMulti ? 'multi' : 'std';
+            const exists = !!map.getLayer('active-dem-hillshade');
+
+            if (!exists || currentDemHsLayerKey !== desiredKey) {
+                if (exists) map.removeLayer('active-dem-hillshade');
+                const beforeMask = map.getLayer('dem-ocean-mask') ? 'dem-ocean-mask' : undefined;
+                map.addLayer({
+                    id: 'active-dem-hillshade',
+                    type: 'hillshade',
+                    source: 'dem-hillshade-aws',
+                    layout: { visibility: visible ? 'visible' : 'none' },
+                    paint: buildDemHillshadePaint(exag, isMulti)
+                }, beforeMask);
+                currentDemHsLayerKey = desiredKey;
+            } else {
+                map.setLayoutProperty('active-dem-hillshade', 'visibility', visible ? 'visible' : 'none');
+                map.setPaintProperty('active-dem-hillshade', 'hillshade-exaggeration', exag);
+            }
+        }
+
+        function updateHillshadeNote() {
+            const mdTag = state.multidirectional ? ' · 4-light dir' : '';
+            let oceanTag;
+            if (state.oceanShade) {
+                oceanTag = 'Ocean shade on';
+            } else if (state.floodOn) {
+                oceanTag = `Shade hidden ≤ ${state.floodLevel} m`;
+            } else {
+                oceanTag = 'Ocean shade hidden < 0 m';
+            }
+            document.getElementById('hs-note').textContent =
+                `AWS Terrarium (Z0–15)${mdTag} · ${oceanTag}.`;
+        }
+
+        function updateHillshadeUI() {
+            const on = state.hillshadeOn;
+            const strength = state.hillshadeOpacity / 100;
+
+            document.getElementById('hs-controls').classList.toggle('hidden', !on);
+            document.getElementById('val-hs-opacity').textContent = `${state.hillshadeOpacity}%`;
+            updateHillshadeNote();
+            ensureDemHillshadeLayer(on, strength, state.multidirectional);
+
+            const showMask = on && !state.oceanShade;
+            const maskSrc = map.getSource('dem-ocean-mask');
+            if (showMask && maskSrc && lastMaskVersion !== lutVersion) {
+                maskSrc.setTiles([`demmask://v${lutVersion}/{z}/{x}/{y}`]);
+                lastMaskVersion = lutVersion;
+            }
+            if (map.getLayer('dem-ocean-mask')) {
+                map.setLayoutProperty('dem-ocean-mask', 'visibility', showMask ? 'visible' : 'none');
+            }
+        }
+
+        // Tile coordinate helpers (256 px AWS Terrarium tiles)
+        function lonToTileXf(lon, n) { return ((lon + 180) / 360) * n; }
+        function latToTileYf(lat, n) {
+            const c = Math.max(-85.05112878, Math.min(85.05112878, lat));
+            const r = (c * Math.PI) / 180;
+            return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
+        }
+        function normLon(lon) { return ((((lon + 180) % 360) + 360) % 360) - 180; }
+        function candidateZooms() {
+            const z = map.getZoom();
+            const raw = [Math.floor(z) + 1, Math.round(z), Math.floor(z), Math.floor(z) + 2, Math.floor(z) - 1];
+            const out = [];
+            for (const c of raw) {
+                if (c >= 0 && c <= MAX_NATIVE_ZOOM && !out.includes(c)) out.push(c);
+            }
+            return out;
+        }
+
+        // Compute visible range histogram strictly for land (>= 0 m)
+        function computeLandStats() {
+            const bounds = map.getBounds();
+            const rawW = bounds.getWest();
+            const rawE = bounds.getEast();
+            const north = bounds.getNorth();
+            const south = bounds.getSouth();
+
+            let lonRanges;
+            if (rawE - rawW >= 360) {
+                lonRanges = [[-180, 179.999999]];
+            } else {
+                const w = normLon(rawW);
+                const e = normLon(rawE);
+                lonRanges = (e >= w) ? [[w, e]] : [[w, 179.999999], [-180, e]];
+            }
+
+            const hist = new Uint32Array(LUT_LEN);
+
+            for (const z of candidateZooms()) {
+                const n = 1 << z;
+                const yf0 = latToTileYf(north, n);
+                const yf1 = latToTileYf(south, n);
+                const ty0 = Math.max(0, Math.min(n - 1, Math.floor(yf0)));
+                const ty1 = Math.max(0, Math.min(n - 1, Math.floor(yf1)));
+
+                let count = 0;
+                let minV = Infinity;
+                let maxV = -Infinity;
+                let tilesHit = 0;
+
+                for (const [lo, hi] of lonRanges) {
+                    const xf0 = lonToTileXf(lo, n);
+                    const xf1 = lonToTileXf(hi, n);
+                    const tx0 = Math.max(0, Math.min(n - 1, Math.floor(xf0)));
+                    const tx1 = Math.max(0, Math.min(n - 1, Math.floor(xf1)));
+
+                    for (let ty = ty0; ty <= ty1; ty++) {
+                        for (let tx = tx0; tx <= tx1; tx++) {
+                            const key = `${z}/${tx}/${ty}`;
+                            if (!tileCache.has(key)) continue;
+                            const entry = tileCache.get(key);
+                            if (!entry) continue;
+
+                            const w = entry.w;
+                            const h = entry.h;
+                            const data = entry.data;
+                            const px0 = (tx === tx0) ? Math.max(0, Math.min(w - 1, Math.floor((xf0 - tx) * w))) : 0;
+                            const px1 = (tx === tx1) ? Math.max(0, Math.min(w - 1, Math.floor((xf1 - tx) * w))) : w - 1;
+                            const py0 = (ty === ty0) ? Math.max(0, Math.min(h - 1, Math.floor((yf0 - ty) * h))) : 0;
+                            const py1 = (ty === ty1) ? Math.max(0, Math.min(h - 1, Math.floor((yf1 - ty) * h))) : h - 1;
+
+                            tilesHit++;
+                            for (let py = py0; py <= py1; py++) {
+                                const row = py * w;
+                                for (let px = px0; px <= px1; px++) {
+                                    const v = data[row + px];
+                                    if (v === NODATA_SENTINEL || v < 0) continue;
+                                    if (v < minV) minV = v;
+                                    if (v > maxV) maxV = v;
+                                    const bin = v > LUT_MAX ? LUT_LEN - 1 : (v - LUT_MIN);
+                                    hist[bin]++;
+                                    count++;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (tilesHit > 0 && count > 0) {
+                    const loTarget = Math.floor(count * 0.02);
+                    const hiTarget = Math.floor(count * 0.98);
+                    let running = 0;
+                    let p2 = minV;
+                    let p98 = maxV;
+                    let foundP2 = false;
+                    for (let i = 0; i < LUT_LEN; i++) {
+                        if (hist[i] === 0) continue;
+                        running += hist[i];
+                        if (!foundP2 && running > loTarget) {
+                            p2 = LUT_MIN + i;
+                            foundP2 = true;
+                        }
+                        if (running >= hiTarget) {
+                            p98 = LUT_MIN + i;
+                            break;
+                        }
+                    }
+                    return { min: minV, max: maxV, p2, p98, count, zoom: z, tiles: tilesHit };
+                }
+            }
+            return null;
+        }
+
+        function setLandStretch(minVal, maxVal) {
+            const cMin = Math.max(LAND_MIN, Math.min(LAND_MAX, Math.round(minVal)));
+            const cMax = Math.max(cMin, Math.min(LAND_MAX, Math.round(maxVal)));
+            state.landStretchMin = cMin;
+            state.landStretchMax = cMax;
+            document.getElementById('land-stretch-min').value = cMin;
+            document.getElementById('land-stretch-max').value = cMax;
+            syncLabels();
+        }
+
+        function syncFitButtons() {
+            const globalBtn = document.getElementById('btn-fit-global');
+            if (!globalBtn) return;
+            globalBtn.disabled = !state.isLandFitted;
+        }
+
+        function resetLandToGlobal(statusText) {
+            disableAutoFit();
+            state.isLandFitted = false;
+            setLandStretch(LAND_MIN, LAND_MAX);
+            syncFitButtons();
+            document.getElementById('land-stats').textContent = statusText;
+            scheduleRedraw(true);
+        }
+
+        function applyLandRange(silentIfSame = false) {
+            const stats = computeLandStats();
+            const statsEl = document.getElementById('land-stats');
+            if (!stats) {
+                statsEl.textContent = 'No land pixels (>= 0 m) cached in the current view yet.';
+                return;
+            }
+            const nextMin = Math.max(LAND_MIN, Math.min(LAND_MAX, stats.p2));
+            const nextMax = Math.max(nextMin, Math.min(LAND_MAX, stats.p98));
+            statsEl.textContent =
+                `Z${stats.zoom} (${stats.tiles} tiles) | Land: ${stats.min}–${stats.max} m | P2–P98: ${stats.p2}–${stats.p98} m`;
+
+            state.isLandFitted = true;
+            syncFitButtons();
+
+            if (silentIfSame && nextMin === state.landStretchMin && nextMax === state.landStretchMax) return;
+            setLandStretch(nextMin, nextMax);
+            scheduleRedraw(true);
+        }
+
+        function lookupElevation(lng, lat) {
+            const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+            for (const z of candidateZooms()) {
+                const n = 1 << z;
+                const xf = lonToTileXf(normLon(lng), n);
+                const yf = latToTileYf(clampedLat, n);
+                const tx = ((Math.floor(xf) % n) + n) % n;
+                const ty = Math.max(0, Math.min(n - 1, Math.floor(yf)));
+                const key = `${z}/${tx}/${ty}`;
+                if (!tileCache.has(key)) continue;
+                const entry = tileCache.get(key);
+                if (!entry) return null;
+                const px = Math.min(entry.w - 1, Math.max(0, Math.floor((xf - Math.floor(xf)) * entry.w)));
+                const py = Math.min(entry.h - 1, Math.max(0, Math.floor((yf - Math.floor(yf)) * entry.h)));
+                const idx = py * entry.w + px;
+                const h = entry.data[idx];
+                if (h === NODATA_SENTINEL) return null;
+                return h + (entry.fracB ? entry.fracB[idx] / 256 : 0);
+            }
+            return undefined;
+        }
+
+        map.on('load', () => { updateHillshadeUI(); });
+        map.on('mousemove', (e) => {
+            document.getElementById('r-lat').textContent = e.lngLat.lat.toFixed(4);
+            document.getElementById('r-lon').textContent = e.lngLat.lng.toFixed(4);
+            const h = lookupElevation(e.lngLat.lng, e.lngLat.lat);
+            if (h === undefined) {
+                document.getElementById('r-elev').textContent = '—';
+            } else if (h === null) {
+                document.getElementById('r-elev').textContent = 'NoData';
+            } else {
+                const showDec = Math.abs(h - Math.round(h)) >= 0.05;
+                document.getElementById('r-elev').textContent = `${showDec ? h.toFixed(1) : Math.round(h)} m`;
+            }
+        });
+        map.on('zoom', () => {
+            document.getElementById('r-zoom').textContent = map.getZoom().toFixed(1);
+        });
+        map.on('moveend', () => {
+            if (state.autoFitScreen) pendingAutoFit = true;
+        });
+        map.on('idle', () => {
+            if (state.autoFitScreen && pendingAutoFit) {
+                pendingAutoFit = false;
+                applyLandRange(true);
+            }
+        });
+
+        // Land Sat & Brt sliders
+        const landSatEl = document.getElementById('land-sat');
+        const landBrtEl = document.getElementById('land-bright');
+        landSatEl.addEventListener('input', () => {
+            getLandAdjust(state.landPalette).sat = parseInt(landSatEl.value, 10);
+            syncLandAdjustUI();
+            scheduleRedraw(false);
+        });
+        landSatEl.addEventListener('change', () => scheduleRedraw(true));
+        landSatEl.addEventListener('dblclick', () => {
+            getLandAdjust(state.landPalette).sat = 100;
+            syncLandAdjustUI();
+            scheduleRedraw(true);
+        });
+        landBrtEl.addEventListener('input', () => {
+            getLandAdjust(state.landPalette).bright = parseInt(landBrtEl.value, 10);
+            syncLandAdjustUI();
+            scheduleRedraw(false);
+        });
+        landBrtEl.addEventListener('change', () => scheduleRedraw(true));
+        landBrtEl.addEventListener('dblclick', () => {
+            getLandAdjust(state.landPalette).bright = 100;
+            syncLandAdjustUI();
+            scheduleRedraw(true);
+        });
+
+        function syncLabels() {
+            document.getElementById('val-land-stretch').textContent =
+                `${state.landStretchMin} – ${state.landStretchMax} m`;
+            document.getElementById('val-flood').textContent = `${state.floodLevel} m`;
+            const bMin = Math.min(state.sliceMin, state.sliceMax);
+            const bMax = Math.max(state.sliceMin, state.sliceMax);
+            document.getElementById('val-slice').textContent = `${bMin} – ${bMax} m`;
+        }
+
+        function disableAutoFit() {
+            if (!state.autoFitScreen) return;
+            state.autoFitScreen = false;
+            pendingAutoFit = false;
+            document.getElementById('chk-autofit').checked = false;
+        }
+
+        // Clamped Land Stretch sliders (0..7630 m)
+        const landMinEl = document.getElementById('land-stretch-min');
+        const landMaxEl = document.getElementById('land-stretch-max');
+        landMinEl.addEventListener('input', () => {
+            disableAutoFit();
+            let v = parseInt(landMinEl.value, 10);
+            if (v > state.landStretchMax) { v = state.landStretchMax; landMinEl.value = v; }
+            state.landStretchMin = v;
+            syncLabels();
+            scheduleRedraw(false);
+        });
+        landMinEl.addEventListener('change', () => scheduleRedraw(true));
+        landMaxEl.addEventListener('input', () => {
+            disableAutoFit();
+            let v = parseInt(landMaxEl.value, 10);
+            if (v < state.landStretchMin) { v = state.landStretchMin; landMaxEl.value = v; }
+            state.landStretchMax = v;
+            syncLabels();
+            scheduleRedraw(false);
+        });
+        landMaxEl.addEventListener('change', () => scheduleRedraw(true));
+
+        document.getElementById('land-scale-curve').addEventListener('change', (e) => {
+            state.landScaleCurve = e.target.value;
+            scheduleRedraw(true);
+        });
+
+        document.getElementById('btn-fit-land').addEventListener('click', () => {
+            applyLandRange(false);
+        });
+
+        document.getElementById('btn-fit-global').addEventListener('click', () => {
+            resetLandToGlobal(`Global land range restored (${LAND_MIN}–${LAND_MAX} m).`);
+        });
+
+        document.getElementById('chk-autofit').addEventListener('change', (e) => {
+            state.autoFitScreen = e.target.checked;
+            pendingAutoFit = false;
+            if (state.autoFitScreen) {
+                applyLandRange(false);
+            } else {
+                resetLandToGlobal(`Auto-Fit off — land range restored to ${LAND_MIN}–${LAND_MAX} m.`);
+            }
+        });
+
+        // Hillshade wiring
+        document.getElementById('chk-hillshade').addEventListener('change', (e) => {
+            state.hillshadeOn = e.target.checked;
+            updateHillshadeUI();
+        });
+        document.getElementById('hs-opacity').addEventListener('input', (e) => {
+            state.hillshadeOpacity = parseInt(e.target.value, 10);
+            updateHillshadeUI();
+        });
+        document.getElementById('chk-multidir').addEventListener('change', (e) => {
+            state.multidirectional = e.target.checked;
+            updateHillshadeUI();
+        });
+        document.getElementById('chk-ocean-hs').addEventListener('change', (e) => {
+            state.oceanShade = e.target.checked;
+            updateHillshadeUI();
+        });
+
+        function bindSlider(id, prop, afterFn) {
+            const el = document.getElementById(id);
+            el.addEventListener('input', () => {
+                state[prop] = parseInt(el.value, 10);
+                syncLabels();
+                if (afterFn) afterFn();
+                scheduleRedraw(false);
+            });
+            el.addEventListener('change', () => scheduleRedraw(true));
+        }
+        bindSlider('flood-level', 'floodLevel', updateHillshadeNote);
+        bindSlider('slice-min', 'sliceMin');
+        bindSlider('slice-max', 'sliceMax');
+
+        document.getElementById('chk-flood').addEventListener('change', (e) => {
+            state.floodOn = e.target.checked;
+            if (!state.floodOn) {
+                state.floodLevel = 0;
+                document.getElementById('flood-level').value = 0;
+                syncLabels();
+            }
+            updateHillshadeNote();
+            scheduleRedraw(true);
+        });
+        document.getElementById('chk-slice').addEventListener('change', (e) => {
+            state.sliceOn = e.target.checked;
+            scheduleRedraw(true);
+        });
+
+        document.getElementById('opacity').addEventListener('input', (e) => {
+            const pct = parseInt(e.target.value, 10);
+            state.layerOpacity = pct;
+            document.getElementById('val-opacity').textContent = `${pct}%`;
+            if (map.getLayer('dem-lut-layer')) {
+                map.setPaintProperty('dem-lut-layer', 'raster-opacity', pct / 100);
+            }
+            if (map.getLayer('dem-ocean-mask')) {
+                map.setPaintProperty('dem-ocean-mask', 'raster-opacity', pct / 100);
+            }
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            disableAutoFit();
+            state.isLandFitted = false;
+            state.landScaleCurve = 'linear';
+            document.getElementById('land-scale-curve').value = 'linear';
+            setLandStretch(LAND_MIN, LAND_MAX);
+            syncFitButtons();
+            landAdjust[state.landPalette] = { sat: 100, bright: 100 };
+            syncLandAdjustUI();
+            document.getElementById('land-stats').textContent =
+                'Fits P2–P98 of visible land pixels (>= 0 m); ocean stays independent.';
+            state.floodOn = false;
+            state.floodLevel = 0;
+            state.sliceOn = false;
+            state.sliceMin = 1000;
+            state.sliceMax = 1500;
+            document.getElementById('chk-flood').checked = false;
+            document.getElementById('flood-level').value = 0;
+            document.getElementById('chk-slice').checked = false;
+            document.getElementById('slice-min').value = 1000;
+            document.getElementById('slice-max').value = 1500;
+            syncLabels();
+            updateHillshadeNote();
+            scheduleRedraw(true);
+        });
+
+        syncLandAdjustUI();
+        syncLabels();
+        syncFitButtons();
+        updateStatus();
+    </script>
+</body>
+</html>

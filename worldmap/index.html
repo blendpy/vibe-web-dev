@@ -8,8 +8,8 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- MapLibre GL JS v5 (Native 3D Globe to 2D Mercator Morph) -->
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css" />
+    <!-- MapLibre GL JS v5.5 (Native 3D Globe + Multidirectional Hillshade) -->
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.css" />
 
     <!-- Font Awesome 6.4.0 Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
@@ -125,6 +125,75 @@
             display: none !important;
         }
 
+        /* Scoped Base Tab Colormap Dropdowns (light sidebar theme + arrow-key focus ring) */
+        .base-cmap-select { position: relative; flex: 1; min-width: 0; }
+        .base-cmap-trigger {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 3px;
+            padding: 5px 22px 5px 8px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 500;
+            text-align: left;
+            position: relative;
+            cursor: pointer;
+        }
+        .base-cmap-trigger:hover { background: #f8fafc; border-color: #94a3b8; }
+        .base-cmap-trigger:focus,
+        .base-cmap-trigger:focus-visible {
+            outline: 2px solid #0284c7;
+            outline-offset: 0;
+            border-color: #0284c7;
+        }
+        .base-cmap-arrow {
+            position: absolute;
+            right: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 10px;
+            pointer-events: none;
+        }
+        .base-cmap-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .base-cmap-bar { height: 7px; border-radius: 3px; border: 1px solid rgba(100, 116, 139, 0.35); display: block; }
+        .base-cmap-menu {
+            position: absolute;
+            top: calc(100% + 3px);
+            left: 0;
+            right: 0;
+            z-index: 60;
+            max-height: 240px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            padding: 3px;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+        }
+        .base-cmap-opt {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            padding: 5px 6px;
+            background: transparent;
+            color: #1e293b;
+            border: none;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 500;
+            text-align: left;
+            cursor: pointer;
+        }
+        .base-cmap-opt:hover, .base-cmap-opt.active { background: #f1f5f9; }
+        .base-cmap-opt.active { outline: 1px solid #0284c7; }
+
         /* Bottom-left hover-expand basemap dock */
         #basemap-dock {
             display: flex;
@@ -154,6 +223,17 @@
             display: block;
             width: 175px;
             padding: 8px;
+        }
+        /* Clear light-blue highlight for the active basemap card (overrides bg-sky-200/95) */
+        .basemap-card.active-basemap {
+            background-color: rgba(186, 230, 253, 0.95) !important; /* sky-200/95 */
+            border-color: #0284c7 !important; /* sky-600 */
+        }
+        .basemap-card.active-basemap .border-slate-100 {
+            border-color: rgba(56, 189, 248, 0.45);
+        }
+        .basemap-card.active-basemap .basemap-details p {
+            color: #334155;
         }
     </style>
 </head>
@@ -199,7 +279,7 @@
         </div>
 
 
-        <!-- Better Maps Button + Live Cursor Coordinates & Zoom Readout -->
+        <!-- Better Maps Button + Live Cursor Coordinates, Zoom & Elevation Readout -->
         <div class="flex items-center gap-2.5 shrink-0">
             <button type="button" onclick="openBetterMapsModal()" title="Browse curated external maps & GIS tools"
                 class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-100 hover:text-white text-xs font-semibold border border-slate-600 hover:border-sky-400 transition-colors shadow-sm cursor-pointer">
@@ -220,6 +300,12 @@
                     <span class="text-slate-400">Zoom:</span>
                     <span id="track-zoom" class="font-mono-code text-emerald-300 font-semibold">3.5</span>
                 </div>
+                <div id="track-elev-divider" class="hidden h-3.5 w-[1px] bg-slate-700"></div>
+                <div id="track-elev-wrap" class="hidden items-center gap-1.5">
+                    <i class="fa-solid fa-mountain text-emerald-400"></i>
+                    <span class="text-slate-400">Elev:</span>
+                    <span id="track-elev" class="font-mono-code text-emerald-300 font-semibold min-w-[54px]"></span>
+                </div>
             </div>
         </div>
 
@@ -235,6 +321,9 @@
 
             <!-- Sidebar Tabs -->
             <div class="flex items-center gap-1 bg-slate-100 p-1 border-b border-slate-200 text-[11px] font-semibold text-slate-600 shrink-0">
+                <button onclick="switchTab('base')" id="tab-btn-base" class="flex-auto py-2 px-1.5 rounded-md hover:text-slate-900 flex items-center justify-center gap-1 whitespace-nowrap transition-all">
+                    <i class="fa-solid fa-mountain-sun text-purple-600"></i> Base
+                </button>
                 <button onclick="switchTab('overlays')" id="tab-btn-overlays" class="flex-auto py-2 px-1.5 rounded-md bg-white text-slate-900 shadow-sm flex items-center justify-center gap-1 whitespace-nowrap transition-all">
                     <i class="fa-solid fa-sliders text-emerald-600"></i> Overlays
                 </button>
@@ -256,25 +345,41 @@
             <!-- Scrollable Content -->
             <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
 
+                <!-- TAB 0: BASE (SHADED RELIEF / AWS TERRARIUM DEM CONTROLS — populated by ./js/openbase.js) -->
+                <div id="tab-panel-base" class="hidden space-y-3"></div>
+
                 <!-- TAB 1: OVERLAYS & GRATICULE GRID -->
                 <div id="tab-panel-overlays" class="space-y-3">
 
-                    <!-- 3DEP Hillshade Enhancement -->
+                    <!-- Hillshade Enhancement (AWS Terrarium across all basemaps — managed by ./js/openbase.js) -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <div class="flex items-center gap-2">
                                     <i class="fa-solid fa-mountain text-emerald-600 text-xs"></i>
-                                    <span class="text-xs font-bold text-slate-800">3DEP Hillshade Enhancement</span>
+                                    <span class="text-xs font-bold text-slate-800">Hillshade Enhancement</span>
                                 </div>
-                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Superimpose 3D relief shading onto any basemap</p>
+                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Live 4-light AWS Terrarium relief shading on any basemap</p>
                             </div>
-                            <input type="checkbox" id="toggle-hillshade" onchange="toggleOverlay('hillshade', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
+                            <input type="checkbox" id="toggle-hillshade" checked class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
                         </div>
-                        <div class="layer-controls flex items-center gap-2 pt-1">
-                            <span class="text-[10px] text-slate-500">Opacity:</span>
-                            <input type="range" min="10" max="85" value="40" oninput="updateHillshadeOpacity(this.value)" class="flex-1 accent-emerald-600 h-1 bg-slate-200 rounded cursor-pointer" />
-                            <span id="hillshade-opacity-label" class="text-[10px] font-mono-code text-slate-600">40%</span>
+                        <div class="layer-controls space-y-2 pt-1">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] text-slate-500">Strength:</span>
+                                <input type="range" id="hs-opacity-slider" min="10" max="100" step="1" value="100" class="flex-1 accent-emerald-600 h-1 bg-slate-200 rounded cursor-pointer" />
+                                <span id="hs-opacity-label" class="text-[10px] font-mono-code text-slate-600 w-8 text-right">100%</span>
+                            </div>
+                            <div class="flex items-center gap-4 text-[11px] text-slate-700">
+                                <label class="flex items-center gap-1.5 cursor-pointer" title="Uses MapLibre 5.5+ 4-light multidirectional hillshade">
+                                    <input type="checkbox" id="toggle-hs-multidir" checked class="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer" />
+                                    4-light dir
+                                </label>
+                                <label id="hs-ocean-wrap" class="flex items-center gap-1.5 cursor-pointer" title="Uncheck to hide hillshading below 0 m (or at/below Flood Level when Flood is enabled). Only applies on Shaded Relief + Color Elevation.">
+                                    <input type="checkbox" id="toggle-hs-ocean" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
+                                    Ocean shade
+                                </label>
+                            </div>
+                            <p id="hs-note" class="text-[10px] text-slate-500 leading-snug">AWS Terrarium (Z0–15) &middot; Shaded Relief: 100% &middot; 4-light dir &middot; Ocean shade hidden &lt; 0 m.</p>
                         </div>
                     </div>
 
@@ -577,7 +682,7 @@
             <div id="basemap-dock" class="absolute bottom-10 left-3 z-[999] pointer-events-auto">
 
                 <!-- 1. Shaded Relief (Default Active) -->
-                <div onclick="switchLayer('shadedRelief')" id="btn-shadedRelief" class="basemap-card active-basemap group cursor-pointer rounded-xl border-2 border-sky-600 bg-sky-50/95 backdrop-blur-sm shadow-lg transition-all">
+                <div onclick="switchLayer('shadedRelief')" id="btn-shadedRelief" class="basemap-card active-basemap group cursor-pointer rounded-xl border-2 border-sky-600 bg-sky-200/95 backdrop-blur-sm shadow-lg transition-all">
                     <div class="basemap-thumb thumb-shaded-relief h-16 w-full rounded-lg mb-2 relative overflow-hidden border border-slate-200/80 flex items-end p-1.5">
                         <span class="text-[9px] font-bold bg-slate-800/80 text-white px-1.5 py-0.5 rounded">Terrain</span>
                     </div>
@@ -596,6 +701,11 @@
                                 <input type="checkbox" id="toggle-shaded-dem" checked onchange="toggleShadedReliefDem()" class="w-3.5 h-3.5 accent-purple-600 rounded cursor-pointer" />
                                 Color Elevation
                             </label>
+                            <button type="button" onclick="openBaseTab(event)"
+                                class="mt-1.5 w-full flex items-center justify-between px-2 py-1 rounded-md bg-purple-50 hover:bg-purple-600 text-purple-700 hover:text-white text-[10px] font-semibold border border-purple-200 transition-colors cursor-pointer">
+                                <span><i class="fa-solid fa-mountain-sun mr-1"></i>Open Base Tab</span>
+                                <i class="fa-solid fa-arrow-left text-[9px]"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -659,11 +769,12 @@
     </div>
 
     <!-- MapLibre GL JS Engine & External App Logic -->
-    <script src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
+    <script src="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.js"></script>
     <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
     <script src="https://unpkg.com/pmtiles@4/dist/pmtiles.js"></script>
     
     <script src="./js/map_app.js"></script>
+    <script src="./js/openbase.js"></script>
     <script src="./js/openflights_data.js"></script>
     <script src="./js/wiki_airports_data.js"></script>
     <script src="./js/openflights.js"></script>

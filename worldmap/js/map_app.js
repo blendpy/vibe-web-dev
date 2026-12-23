@@ -202,7 +202,7 @@ function switchLayer(layerKey) {
         const isSelected = card.id === 'btn-' + layerKey;
         card.classList.toggle('active-basemap', isSelected);
         card.classList.toggle('border-sky-600', isSelected);
-        card.classList.toggle('bg-sky-50/95', isSelected);
+        card.classList.toggle('bg-sky-200/95', isSelected);
         card.classList.toggle('border-slate-200', !isSelected);
         card.classList.toggle('bg-white/95', !isSelected);
         const icon = card.querySelector('.check-icon');
