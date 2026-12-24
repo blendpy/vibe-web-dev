@@ -17,16 +17,19 @@
     const TILE_SIZE = 256;
     const MAX_NATIVE_ZOOM = 15;
 
-    // Full LUT domain (-11000 to 7630 m), split cleanly at 0 m
-    const LUT_MIN = -11000;
-    const LUT_MAX = 7630;
-    const LUT_LEN = LUT_MAX - LUT_MIN + 1;
+    // Full LUT domain (-11000 to 7630 m) scaled by 10 (0.1 m / decimeter bins)
+    const ELEV_SCALE = 10;
+    const LUT_MIN_M = -11000;
+    const LUT_MAX_M = 7630;
+    const LUT_MIN = LUT_MIN_M * ELEV_SCALE; // -110000
+    const LUT_MAX = LUT_MAX_M * ELEV_SCALE; //  76300
+    const LUT_LEN = LUT_MAX - LUT_MIN + 1;  // 186301
     const LAND_MIN = 0;
     const LAND_MAX = 7630;
     const SEA_MIN = -11000;
     const SEA_MAX = 0;
     const SEA_SPAN = SEA_MAX - SEA_MIN;
-    const NODATA_SENTINEL = -32768;
+    const NODATA_SENTINEL = -2147483648;
     const MAX_CACHE_TILES = 300;
     const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
     const ALL_TABS = ['base', 'overlays', 'wiki', 'draw'];
@@ -46,33 +49,35 @@
 
     // QGIS Land (>= 0 m): embedded stops from colormap_2.txt (50% sat) + rock-to-white snow caps
     const QGIS_LAND_RAW = [
-        [0,     50,  40,  73],
+        [0,     0,  255,  255],
+        [1,     50,  40,  73],
         [30,    73,  76, 129],
         [70,    88, 106, 166],
-        [113,   97, 127, 186],
-        [152,  103, 146, 198],
+        [110,   97, 127, 186],
+        [150,  103, 146, 198],
         [200,  100, 171, 198],
-        [254,   99, 193, 189],
-        [301,  105, 206, 182],
-        [353,  135, 225, 167],
-        [400,  157, 232, 156],
-        [458,  178, 236, 146],
-        [550,  198, 234, 137],
-        [653,  211, 226, 134],
-        [797,  217, 215, 132],
-        [992,  221, 193, 126],
-        [1211, 216, 175, 116],
-        [1470, 213, 166, 110],
-        [1742, 208, 154, 102],
-        [2022, 192, 126,  82],
-        [2375, 180, 107,  69],
-        [2708, 174,  98,  63],
-        [3013, 148,  67,  44],
-        [3399, 119,  42,  29],
-        [3840,  92,  25,  20],
-        [4540,  88,  23,  19],
-        [4993,  77,  18,  17],
-        [5645,  76,  17,  16],
+        [250,   99, 193, 189],
+        [300,  105, 206, 182],
+        [350,  135, 225, 167],
+        [400,  100, 225, 130],
+        [500,  157, 232, 156],
+        [600,  178, 236, 146],
+        [700,  198, 255, 137], // GREEN ADDED
+        [850,  211, 226, 134],
+        [950,  217, 215, 132],
+        [1100, 221, 193, 126],
+        [1300, 216, 175, 116],
+        [1500, 213, 166, 110],
+        [1750, 208, 154, 102],
+        [2000, 192, 126,  82],
+        [2400, 180, 107,  69],
+        [2750, 174,  98,  63],
+        [3000, 148,  67,  44],
+        [3300, 119,  42,  29],
+        [3800,  92,  25,  20],
+        [4500,  88,  23,  19],
+        [5000,  77,  18,  17],
+        [5600,  76,  17,  16],
         [5750, 120, 113, 111],
         [5950, 161, 160, 162],
         [6200, 200, 202, 206],
@@ -93,14 +98,15 @@
         [-1500,  88, 128, 158],
         [-800,  110, 151, 177],
         [-500,  130, 171, 193],
-        [-420,  138, 179, 200],
-        [-410,   65,  14,  54],
+        [-450,  138, 179, 200],
+        [-400,   65,  14,  54],
         [-300,   65,  14,  54],
         [-250,   58,  12,  48],
         [-150,   89,  19,  74],
         [-50,   107,  23,  89],
         [-10,   162,  34, 134],
-        [-5,      0,   0,   0]
+        [-5,    182,  55, 155],
+        [-0.01, 200,  85, 185]
     ];
 
     const LAND_PALETTES = {
@@ -224,8 +230,7 @@
         ['bathyBlues', 'Bathymetry Blues'],
         ['gebco', 'GEBCO Teal-Blue'],
         ['abyssalSlate', 'Abyssal Slate'],
-        ['bathyGray', 'Bathymetry Grayscale'],
-        ['qgisSea', 'QGIS Split (< 0 m)'],
+        ['qgisSea', 'QGIS 450m Purple'],
         ['flatOceanBlack', 'Flat Ocean Black'],
         ['flatOcean', 'Flat Ocean Blue']
     ];
@@ -234,7 +239,6 @@
         bathyBlues: 'Blues',
         gebco: 'GEBCO',
         abyssalSlate: 'Slate',
-        bathyGray: 'Gray',
         qgisSea: 'Split',
         flatOceanBlack: 'Black',
         flatOcean: 'Flat Blue'
@@ -283,11 +287,11 @@
             <div>
                 <div class="flex items-center justify-between mb-1">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Below Sea Level (&lt; 0 m)</span>
-                    <span id="base-sea-mode" class="font-mono-code text-[10px] text-sky-700">Slate</span>
+                    <span id="base-sea-mode" class="font-mono-code text-[10px] text-sky-700">Blues</span>
                 </div>
                 <div class="base-cmap-select" id="base-sea-cmap-select">
                     <button type="button" class="base-cmap-trigger" id="base-sea-cmap-trigger" aria-haspopup="listbox" aria-expanded="false" title="Click or focus and use arrow keys to switch ocean colormap">
-                        <span class="base-cmap-label" id="base-sea-cmap-label">Abyssal Slate</span>
+                        <span class="base-cmap-label" id="base-sea-cmap-label">Bathymetry Blues</span>
                         <span class="base-cmap-bar" id="base-sea-cmap-bar"></span>
                         <span class="base-cmap-arrow">&#9662;</span>
                     </button>
@@ -387,7 +391,7 @@
         landScaleCurve: 'linear',
         landStretchMin: LAND_MIN,
         landStretchMax: LAND_MAX,
-        seaPalette: 'abyssalSlate',
+        seaPalette: 'bathyBlues',
         autoFitScreen: false,
         isLandFitted: false,
         hillshadeOn: true,
@@ -663,14 +667,14 @@
         const floodCol = getFloodColorPacked();
 
         for (let i = 0; i < lut.length; i++) {
-            const h = LUT_MIN + i;
+            const h = (LUT_MIN + i) / ELEV_SCALE;
             if (state.floodOn && h <= state.floodLevel) {
                 lut[i] = floodCol;
                 continue;
             }
 
             let rgb;
-            if (h < 0) {
+            if (h < 0.1) {
                 let t = (h - SEA_MIN) / SEA_SPAN;
                 if (t < 0) t = 0;
                 else if (t > 1) t = 1;
@@ -745,9 +749,7 @@
 
                 const rgba = ctx.getImageData(0, 0, w, h).data;
                 const count = w * h;
-                const elev = new Int16Array(count);
-                const fracB = new Uint8Array(count);
-                let anyFrac = false;
+                const elev = new Int32Array(count);
 
                 for (let i = 0; i < count; i++) {
                     const idx = i * 4;
@@ -756,14 +758,12 @@
                     const b = rgba[idx + 2];
                     if (r === 0 && g === 0 && b === 0) {
                         elev[i] = NODATA_SENTINEL;
-                        fracB[i] = 0;
                     } else {
-                        elev[i] = ((r << 8) + g) - 32768;
-                        fracB[i] = b;
-                        if (b !== 0) anyFrac = true;
+                        const meters = (((r << 8) + g) - 32768) + (b / 256);
+                        elev[i] = Math.round(meters * ELEV_SCALE);
                     }
                 }
-                const entry = { w, h, data: elev, fracB: anyFrac ? fracB : null };
+                const entry = { w, h, data: elev };
                 cacheSet(key, entry);
                 return entry;
             } catch (err) {
@@ -807,12 +807,12 @@
     async function renderEntryToOceanMaskPngBuffer(entry) {
         const elev = entry.data;
         const floodOn = state.floodOn;
-        const cutoff = state.floodLevel;
+        const cutoff = state.floodLevel * ELEV_SCALE;
 
         let hasMasked = false;
         for (let i = 0; i < elev.length; i++) {
             const h = elev[i];
-            if (h !== NODATA_SENTINEL && (floodOn ? h <= cutoff : h < 0)) {
+            if (h !== NODATA_SENTINEL && (floodOn ? h <= cutoff : h < 1)) {
                 hasMasked = true;
                 break;
             }
@@ -829,7 +829,7 @@
 
         for (let i = 0; i < elev.length; i++) {
             const h = elev[i];
-            if (h !== NODATA_SENTINEL && (floodOn ? h <= cutoff : h < 0)) {
+            if (h !== NODATA_SENTINEL && (floodOn ? h <= cutoff : h < 1)) {
                 let idx = h - LUT_MIN;
                 if (idx < 0) idx = 0;
                 else if (idx > maxIdx) idx = maxIdx;
@@ -915,9 +915,9 @@
     }
 
     function scheduleRedraw(immediate = false) {
-        rebuildLUT();
         const apply = () => {
             redrawTimer = null;
+            rebuildLUT();
             if (typeof map === 'undefined' || !map) return;
             const src = map.getSource('dem-lut');
             if (!src) return;
@@ -1013,7 +1013,7 @@
                 } else if (state.floodOn) {
                     oceanTag = `Shade hidden ≤ ${state.floodLevel} m`;
                 } else {
-                    oceanTag = 'Ocean shade hidden < 0 m';
+                    oceanTag = 'Ocean shade hidden ≤ 0 m';
                 }
                 noteEl.textContent = `AWS Terrarium (Z0–15) · ${scopeTag}: ${activeStrength}%${mdTag} · ${oceanTag}.`;
             }
@@ -1200,9 +1200,10 @@
             lonRanges = (e >= w) ? [[w, e]] : [[w, 179.999999], [-180, e]];
         }
 
+        const histLen = LAND_MAX - LAND_MIN + 1;
         let best = null;
         for (const z of candidateZooms()) {
-            const hist = new Uint32Array(LUT_LEN);
+            const hist = new Uint32Array(histLen);
             const n = 1 << z;
             const yf0 = latToTileYf(north, n);
             const yf1 = latToTileYf(south, n);
@@ -1240,10 +1241,11 @@
                             const row = py * w;
                             for (let px = px0; px <= px1; px++) {
                                 const v = data[row + px];
-                                if (v === NODATA_SENTINEL || v < 0) continue;
-                                if (v < minV) minV = v;
-                                if (v > maxV) maxV = v;
-                                const bin = v > LUT_MAX ? LUT_LEN - 1 : (v - LUT_MIN);
+                                if (v === NODATA_SENTINEL || v < 1) continue;
+                                const m = Math.round(v / ELEV_SCALE);
+                                if (m < minV) minV = m;
+                                if (m > maxV) maxV = m;
+                                const bin = m > LAND_MAX ? LAND_MAX - LAND_MIN : (m - LAND_MIN);
                                 hist[bin]++;
                                 count++;
                             }
@@ -1265,15 +1267,15 @@
         let p2 = best.min;
         let p98 = best.max;
         let foundP2 = false;
-        for (let i = 0; i < LUT_LEN; i++) {
+        for (let i = 0; i < histLen; i++) {
             if (best.hist[i] === 0) continue;
             running += best.hist[i];
             if (!foundP2 && running > loTarget) {
-                p2 = LUT_MIN + i;
+                p2 = LAND_MIN + i;
                 foundP2 = true;
             }
             if (running >= hiTarget) {
-                p98 = LUT_MIN + i;
+                p98 = LAND_MIN + i;
                 break;
             }
         }
@@ -1297,7 +1299,7 @@
             const idx = py * entry.w + px;
             const h = entry.data[idx];
             if (h === NODATA_SENTINEL) return null;
-            return h + (entry.fracB ? entry.fracB[idx] / 256 : 0);
+            return h / ELEV_SCALE;
         }
         return undefined;
     }

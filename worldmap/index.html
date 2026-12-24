@@ -92,6 +92,42 @@
             cursor: crosshair !important;
         }
 
+        /* Crosshair cursor while Watershed overlay is active (yields to pan/draw/hover inline cursors) */
+        #map.cursor-watershed-map .maplibregl-canvas-container.maplibregl-interactive,
+        #map.cursor-watershed-map .maplibregl-canvas {
+            cursor: crosshair;
+        }
+
+        /* Radio-style toggleable checkbox for exclusive clickable overlays (Airports / Satellites / Watershed) */
+        .radio-check {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 9999px;
+            border: 2px solid #94a3b8;
+            background-color: #ffffff;
+            display: inline-grid;
+            place-content: center;
+            flex-shrink: 0;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .radio-check::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 9999px;
+            transform: scale(0);
+            transition: transform 0.12s ease;
+            background-color: currentColor;
+        }
+        .radio-check:checked {
+            border-color: currentColor;
+        }
+        .radio-check:checked::before {
+            transform: scale(1);
+        }
+
         /* MapLibre Popup Polish */
         .maplibregl-popup-content {
             border-radius: 10px !important;
@@ -340,7 +376,7 @@
                 <!-- TAB 1: OVERLAYS & GRATICULE GRID -->
                 <div id="tab-panel-overlays" class="space-y-3">
 
-                    <!-- Hillshade Enhancement (AWS Terrarium across all basemaps — managed by ./js/openbase.js) -->
+                    <!-- Hillshade Enhancement (AWS Terrarium across all basemaps — defaults ON) -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div class="flex items-start justify-between gap-3">
                             <div>
@@ -350,21 +386,21 @@
                                 </div>
                                 <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Live 4-light AWS Terrarium relief shading on any basemap</p>
                             </div>
-                            <input type="checkbox" id="toggle-hillshade" checked class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
+                            <input type="checkbox" id="toggle-hillshade" checked autocomplete="off" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
                         </div>
                         <div class="layer-controls space-y-2 pt-1">
                             <div class="flex items-center gap-2">
                                 <span class="text-[10px] text-slate-500">Strength:</span>
-                                <input type="range" id="hs-opacity-slider" min="10" max="100" step="1" value="100" class="flex-1 accent-emerald-600 h-1 bg-slate-200 rounded cursor-pointer" />
+                                <input type="range" id="hs-opacity-slider" min="10" max="100" step="1" value="100" autocomplete="off" class="flex-1 accent-emerald-600 h-1 bg-slate-200 rounded cursor-pointer" />
                                 <span id="hs-opacity-label" class="text-[10px] font-mono-code text-slate-600 w-8 text-right">100%</span>
                             </div>
                             <div class="flex items-center gap-4 text-[11px] text-slate-700">
                                 <label class="flex items-center gap-1.5 cursor-pointer" title="Uses MapLibre 5.5+ 4-light multidirectional hillshade">
-                                    <input type="checkbox" id="toggle-hs-multidir" checked class="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer" />
+                                    <input type="checkbox" id="toggle-hs-multidir" checked autocomplete="off" class="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer" />
                                     4-light dir
                                 </label>
                                 <label id="hs-ocean-wrap" class="flex items-center gap-1.5 cursor-pointer" title="Uncheck to hide hillshading below 0 m (or at/below Flood Level when Flood is enabled). Only applies on Shaded Relief + Color Elevation.">
-                                    <input type="checkbox" id="toggle-hs-ocean" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
+                                    <input type="checkbox" id="toggle-hs-ocean" autocomplete="off" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
                                     Ocean shade
                                 </label>
                             </div>
@@ -381,10 +417,10 @@
                             </div>
                             <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Global administrative boundaries, cities &amp; highway</p>
                         </div>
-                        <input type="checkbox" id="toggle-labels" onchange="toggleOverlay('labels', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
+                        <input type="checkbox" id="toggle-labels" autocomplete="off" onchange="toggleOverlay('labels', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
                     </div>
 
-                    <!-- Airports & Flight Routes -->
+                    <!-- Airports & Flight Routes (Exclusive Clickable Group) -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div class="flex items-start justify-between gap-2">
                             <div>
@@ -397,10 +433,13 @@
                                 </div>
                                 <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">2014 OpenFlights great-circle network (click any airport)</p>
                             </div>
-                            <input type="checkbox" id="toggle-openflights" onchange="toggleOpenFlightsLayer(this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
+                            <input type="checkbox" id="toggle-openflights" autocomplete="off"
+                                title="Exclusive clickable layer (turns off Satellites & Watersheds)"
+                                onchange="handleExclusiveOverlayToggle('openflights', this.checked)"
+                                class="layer-toggle radio-check text-sky-600 mt-0.5 cursor-pointer" />
                         </div>
                         <div class="layer-controls flex items-center gap-1.5 pt-1">
-                            <select id="of-mode-select" onchange="setOpenFlightsMode(this.value)"
+                            <select id="of-mode-select" autocomplete="off" onchange="setOpenFlightsMode(this.value)"
                                 class="flex-1 px-2 py-1 text-[11px] bg-white border border-slate-300 rounded-md focus:outline-none focus:border-sky-500">
                                 <option value="major" selected>Major Corridors (3+ airlines)</option>
                                 <option value="top10">Top 10 Busiest Airports</option>
@@ -408,7 +447,7 @@
                                 <option value="airport">Selected Airport Only</option>
                                 <optgroup id="of-top10-group" label="Top 10 Hub Quick-Pick"></optgroup>
                             </select>
-                            <input type="text" id="of-iata-input" maxlength="3" placeholder="IATA"
+                            <input type="text" id="of-iata-input" maxlength="3" placeholder="IATA" autocomplete="off"
                                 onkeydown="if (event.key === 'Enter') filterOpenFlightsByAirport(this.value)"
                                 class="w-14 px-2 py-1 text-[11px] uppercase font-mono-code bg-white border border-slate-300 rounded-md focus:outline-none focus:border-sky-500" />
                             <button onclick="filterOpenFlightsByAirport(document.getElementById('of-iata-input').value)" title="Filter routes for IATA code (e.g. RDU, JFK, LHR)"
@@ -419,14 +458,14 @@
                         <div class="layer-controls space-y-1.5 pt-1.5 border-t border-slate-200/80 text-[11px]">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer select-none">
-                                    <input type="checkbox" id="toggle-extra-airports" onchange="toggleExtraAirportsLayer(this.checked)"
+                                    <input type="checkbox" id="toggle-extra-airports" autocomplete="off" onchange="toggleExtraAirportsLayer(this.checked)"
                                         class="w-3.5 h-3.5 accent-teal-600 rounded cursor-pointer" />
                                     <span>Extra Wiki Airports</span>
                                 </label>
                                 <div class="flex items-center gap-2.5">
                                     <label class="flex items-center gap-1 font-medium text-slate-700 cursor-pointer select-none"
                                         title="Show non-overlapping airport names; hover any airport to enlarge">
-                                        <input type="checkbox" id="toggle-airport-labels" checked onchange="toggleAirportLabels(this.checked)"
+                                        <input type="checkbox" id="toggle-airport-labels" checked autocomplete="off" onchange="toggleAirportLabels(this.checked)"
                                             class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
                                         <span>Labels</span>
                                     </label>
@@ -443,7 +482,7 @@
                         </div>
                     </div>
 
-                    <!-- Satellites & Orbits -->
+                    <!-- Satellites & Orbits (Exclusive Clickable Group) -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div class="flex items-start justify-between gap-2">
                             <div>
@@ -454,14 +493,17 @@
                                         <span id="satellites-date-label" class="font-normal text-slate-500"></span>
                                     </span>
                                 </div>
-                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Live SGP4 orbits &amp; footprints (auto-hides flights)</p>
+                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Live SGP4 orbits &amp; footprints (exclusive clickable layer)</p>
                             </div>
-                            <input type="checkbox" id="toggle-satellites" onchange="toggleSatellitesLayer(this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-amber-500 rounded cursor-pointer" />
+                            <input type="checkbox" id="toggle-satellites" autocomplete="off"
+                                title="Exclusive clickable layer (turns off Airports & Watersheds)"
+                                onchange="handleExclusiveOverlayToggle('satellites', this.checked)"
+                                class="layer-toggle radio-check text-amber-500 mt-0.5 cursor-pointer" />
                         </div>
                         <div class="layer-controls flex items-center gap-1.5 pt-1">
-                            <select id="sat-group-select" onchange="setSatelliteGroup(this.value)"
+                            <select id="sat-group-select" autocomplete="off" onchange="setSatelliteGroup(this.value)"
                                 class="flex-1 min-w-0 text-[11px] font-normal bg-slate-800 text-slate-200 border border-slate-600 rounded px-1.5 py-1">
-                                <option value="all">All Featured</option>
+                                <option value="all" selected>All Featured</option>
                                 <option value="stations">Space Stations (ISS, Tiangong)</option>
                                 <option value="weather">Weather (NOAA, GOES)</option>
                                 <option value="resource">Earth Observation</option>
@@ -498,7 +540,7 @@
                                     <option value="alt-ast">AST SpaceMobile (53°, 520 km — 248 authorized)</option>
                                 </optgroup>
                             </select>
-                            <select id="sat-speed-select" onchange="setSatelliteSpeed(this.value)" title="Simulation Speed"
+                            <select id="sat-speed-select" autocomplete="off" onchange="setSatelliteSpeed(this.value)" title="Simulation Speed"
                                 class="w-16 px-1.5 py-1 text-[11px] bg-white border border-slate-300 rounded-md focus:outline-none focus:border-amber-500">
                                 <option value="1" selected>1x</option>
                                 <option value="10">10x</option>
@@ -512,6 +554,74 @@
                         </div>
                     </div>
 
+                    <!-- Global Streams & Watersheds (Exclusive Clickable Group, Compact 2-3 Row Card) -->
+                    <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <i class="fa-solid fa-code-branch text-purple-600 text-xs"></i>
+                                    <span class="text-xs font-bold text-slate-800">Global Streams &amp; Watersheds</span>
+                                    <span id="ws-tier-badge" class="layer-controls text-[9.5px] font-mono-code font-semibold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">z3.5 · L5</span>
+                                </div>
+                                <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Click stream for upstream watershed &amp; downstream path</p>
+                            </div>
+                            <input type="checkbox" id="toggle-watershed" autocomplete="off"
+                                title="Exclusive clickable layer (turns off Airports & Satellites)"
+                                onchange="handleExclusiveOverlayToggle('watershed', this.checked)"
+                                class="layer-toggle radio-check text-purple-600 mt-0.5 cursor-pointer" />
+                        </div>
+
+                        <!-- Row 1: Selection Mode + Clear -->
+                        <div class="layer-controls flex items-center gap-1 pt-0.5">
+                            <button type="button" data-ws-mode="watershed"
+                                class="ws-mode-btn flex-1 py-1 px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-semibold transition cursor-pointer flex items-center justify-center gap-1">
+                                <span class="inline-block w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>Up
+                            </button>
+                            <button type="button" data-ws-mode="downstream"
+                                class="ws-mode-btn flex-1 py-1 px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-semibold transition cursor-pointer flex items-center justify-center gap-1">
+                                <span class="inline-block w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>Down
+                            </button>
+                            <button type="button" data-ws-mode="both"
+                                class="ws-mode-btn flex-1 py-1 px-1.5 rounded border border-purple-600 bg-purple-600 text-white text-[10px] font-semibold transition cursor-pointer flex items-center justify-center gap-1">
+                                Both
+                            </button>
+                            <button type="button" id="ws-btn-clear" title="Clear stream & watershed selection"
+                                class="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-semibold transition shrink-0 cursor-pointer">
+                                Clear
+                            </button>
+                        </div>
+
+                        <!-- Row 2: Basin Fill + Current/L5/L7/L11 Outlines -->
+                        <div class="layer-controls flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] text-slate-700 pt-1 border-t border-slate-200/80">
+                            <label class="flex items-center gap-1 font-medium cursor-pointer select-none" title="Show nested L5/L7/L11 watershed polygon fill">
+                                <input type="checkbox" id="ws-toggle-basin" checked autocomplete="off" class="w-3 h-3 accent-amber-500 rounded cursor-pointer" />
+                                <span>Fill</span>
+                            </label>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[9.5px] text-slate-400">Outlines:</span>
+                                <label class="flex items-center gap-0.5 cursor-pointer select-none" title="Show red dashed outline of the current selected watershed basin">
+                                    <input type="checkbox" id="ws-outline-current" checked autocomplete="off" class="w-3 h-3 accent-red-500 rounded cursor-pointer" />
+                                    <span class="border-b-2 border-dashed border-red-500 leading-tight font-medium">Current</span>
+                                </label>
+                                <label class="flex items-center gap-0.5 cursor-pointer select-none" title="Show L5 basin outlines (all zooms)">
+                                    <input type="checkbox" id="ws-outline-l5" autocomplete="off" class="w-3 h-3 accent-green-600 rounded cursor-pointer" />
+                                    <span class="border-b-2 border-green-600 leading-tight font-medium">L5</span>
+                                </label>
+                                <label class="flex items-center gap-0.5 cursor-pointer select-none" title="Show L7 basin outlines (z5+)">
+                                    <input type="checkbox" id="ws-outline-l7" autocomplete="off" class="w-3 h-3 accent-violet-600 rounded cursor-pointer" />
+                                    <span class="border-b-2 border-violet-600 leading-tight font-medium">L7</span>
+                                </label>
+                                <label class="flex items-center gap-0.5 cursor-pointer select-none" title="Show L11 basin outlines (z7+)">
+                                    <input type="checkbox" id="ws-outline-l11" autocomplete="off" class="w-3 h-3 accent-slate-700 rounded cursor-pointer" />
+                                    <span class="border-b-2 border-slate-700 leading-tight font-medium">L11</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Compact Info Readout (only shown after clicking a stream/basin) -->
+                        <div id="ws-info-box" class="layer-controls hidden bg-white border border-slate-200 rounded px-2 py-1 font-mono-code text-[10px] text-slate-700 leading-snug"></div>
+                    </div>
+
                     <!-- US Hydrography -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
                         <div>
@@ -521,7 +631,7 @@
                             </div>
                             <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">US &amp; border watersheds — rivers and lakes</p>
                         </div>
-                        <input type="checkbox" id="toggle-hydro" onchange="toggleOverlay('hydro', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
+                        <input type="checkbox" id="toggle-hydro" autocomplete="off" onchange="toggleOverlay('hydro', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
                     </div>
 
                     <!-- Global Ocean Currents -->
@@ -537,7 +647,7 @@
                                 </div>
                                 <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">Warm/cold gyres &amp; flow streaks</p>
                             </div>
-                            <input type="checkbox" id="toggle-oceancurrents" onchange="toggleOceanCurrentsLayer(this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-orange-500 rounded cursor-pointer" />
+                            <input type="checkbox" id="toggle-oceancurrents" autocomplete="off" onchange="toggleOceanCurrentsLayer(this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-orange-500 rounded cursor-pointer" />
                         </div>
                         <div id="oceancurrents-mode-info" class="layer-controls text-[10px] font-mono-code text-slate-500 bg-white border border-slate-200 rounded px-2 py-1">
                             Data: <b class="text-slate-700">Loading...</b>
@@ -563,13 +673,13 @@
                                     class="layer-controls text-slate-400 hover:text-sky-600 transition-colors text-xs">
                                     <i class="fa-solid fa-rotate"></i>
                                 </button>
-                                <input type="checkbox" id="toggle-clouds" onchange="toggleCloudsLayer(this.checked)"
+                                <input type="checkbox" id="toggle-clouds" autocomplete="off" onchange="toggleCloudsLayer(this.checked)"
                                     class="layer-toggle w-4 h-4 accent-sky-600 rounded cursor-pointer" />
                             </div>
                         </div>
                         <div class="layer-controls flex items-center gap-2 pt-1">
                             <span class="text-[10px] text-slate-500">Opacity:</span>
-                            <input type="range" id="clouds-opacity-slider" min="10" max="100" value="50"
+                            <input type="range" id="clouds-opacity-slider" min="10" max="100" value="50" autocomplete="off"
                                 oninput="updateCloudsOpacity(this.value)"
                                 class="flex-1 accent-sky-500 h-1 bg-slate-200 rounded cursor-pointer" />
                             <span id="clouds-opacity-label" class="text-[10px] font-mono-code text-slate-600">50%</span>
@@ -761,7 +871,7 @@
     <script src="./js/opendraw.js"></script>
     <script src="./js/bettermaps.js"></script>
 
-    <!-- Lazy-Loader Stubs for Heavy Overlay Data Bundles -->
+    <!-- Lazy-Loader Stubs & Exclusive Clickable Overlay Coordinator -->
     <script>
         (function setupLazyOverlayBundles() {
             const scriptCache = new Map();
@@ -799,7 +909,6 @@
 
             function loadBundle(key, urls) {
                 if (bundleCache.has(key)) return bundleCache.get(key);
-                // Hint parallel downloads for the rest of the bundle while executing strictly in order
                 urls.slice(1).forEach(preloadScript);
 
                 const p = (async () => {
@@ -907,7 +1016,6 @@
             };
             window.filterOpenFlightsByAirport = stubFilterOpenFlights;
 
-            // Avoid triggering a download when initWorldTopoAndAirportDefaults() calls this on startup
             const stubToggleAirportLabels = function (checked) {
                 if (!flights.isReady()) return;
                 if (typeof window.toggleAirportLabels === 'function' && window.toggleAirportLabels !== stubToggleAirportLabels) {
@@ -1001,10 +1109,115 @@
                 }
             };
             window.toggleOceanCurrentsLayer = stubToggleOceanCurrents;
+
+            // 4. Global Streams & Watersheds (lazy-loads controller; 22 PMTiles sources mount on first toggle)
+            const watershed = makeEnsure(
+                'watershed',
+                ['./js/openwatershed.js'],
+                'Global Streams & Watersheds'
+            );
+
+            const stubToggleWatershed = async function (checked) {
+                if (!checked && !watershed.isReady()) return;
+                try {
+                    await watershed.ensure();
+                    if (typeof window.toggleWatershedLayer !== 'function' || window.toggleWatershedLayer === stubToggleWatershed) {
+                        throw new Error('openwatershed.js did not expose toggleWatershedLayer');
+                    }
+                    const chk = document.getElementById('toggle-watershed');
+                    window.toggleWatershedLayer(chk ? chk.checked : checked);
+                } catch (err) {
+                    handleBundleError('toggle-watershed', 'Global Streams & Watersheds', err);
+                }
+            };
+            window.toggleWatershedLayer = stubToggleWatershed;
+
+            // Exclusive Clickable Overlay Coordinator (Airports / Satellites / Watersheds)
+            const EXCLUSIVE_OVERLAYS = [
+                { key: 'openflights', checkboxId: 'toggle-openflights', toggleFn: 'toggleOpenFlightsLayer' },
+                { key: 'satellites',  checkboxId: 'toggle-satellites',  toggleFn: 'toggleSatellitesLayer' },
+                { key: 'watershed',   checkboxId: 'toggle-watershed',   toggleFn: 'toggleWatershedLayer' }
+            ];
+
+            window.handleExclusiveOverlayToggle = function (activeKey, checked) {
+                if (checked) {
+                    for (const item of EXCLUSIVE_OVERLAYS) {
+                        if (item.key === activeKey) continue;
+                        const otherChk = document.getElementById(item.checkboxId);
+                        if (otherChk && otherChk.checked) {
+                            otherChk.checked = false;
+                            if (typeof window[item.toggleFn] === 'function') {
+                                window[item.toggleFn](false);
+                            }
+                        }
+                    }
+                }
+
+                const target = EXCLUSIVE_OVERLAYS.find((item) => item.key === activeKey);
+                if (target && typeof window[target.toggleFn] === 'function') {
+                    window[target.toggleFn](checked);
+                }
+            };
         })();
     </script>
 
     <script>
+        (function resetOverlaysOnRefresh() {
+            function applyOverlayDefaults(syncMapLayers) {
+                const panel = document.getElementById('tab-panel-overlays');
+                if (!panel) return;
+
+                // All overlays OFF except Hillshade Enhancement (defaults ON)
+                panel.querySelectorAll('.layer-toggle').forEach((chk) => {
+                    chk.checked = (chk.id === 'toggle-hillshade');
+                });
+
+                // Reset nested overlay controls to their HTML defaults
+                panel.querySelectorAll('input:not(.layer-toggle)').forEach((inp) => {
+                    if (inp.type === 'checkbox' || inp.type === 'radio') {
+                        inp.checked = inp.defaultChecked;
+                    } else {
+                        inp.value = inp.defaultValue;
+                    }
+                });
+                panel.querySelectorAll('select').forEach((sel) => {
+                    for (const opt of sel.options) {
+                        opt.selected = opt.defaultSelected;
+                    }
+                });
+
+                const cloudSlider = document.getElementById('clouds-opacity-slider');
+                const cloudLabel = document.getElementById('clouds-opacity-label');
+                if (cloudSlider && cloudLabel) cloudLabel.textContent = `${cloudSlider.value}%`;
+
+                if (!syncMapLayers) return;
+
+                // Ensure active map layers match when restored from back/forward cache
+                if (typeof toggleOverlay === 'function') {
+                    toggleOverlay('labels', false);
+                    toggleOverlay('hydro', false);
+                }
+                if (typeof window.toggleOpenFlightsLayer === 'function') window.toggleOpenFlightsLayer(false);
+                if (typeof window.toggleSatellitesLayer === 'function') window.toggleSatellitesLayer(false);
+                if (typeof window.toggleWatershedLayer === 'function') window.toggleWatershedLayer(false);
+                if (typeof window.toggleOceanCurrentsLayer === 'function') window.toggleOceanCurrentsLayer(false);
+                if (typeof window.toggleCloudsLayer === 'function') window.toggleCloudsLayer(false);
+
+                const hsChk = document.getElementById('toggle-hillshade');
+                if (hsChk) hsChk.dispatchEvent(new Event('change'));
+                const hsMultidir = document.getElementById('toggle-hs-multidir');
+                if (hsMultidir) hsMultidir.dispatchEvent(new Event('change'));
+                const hsOcean = document.getElementById('toggle-hs-ocean');
+                if (hsOcean) hsOcean.dispatchEvent(new Event('change'));
+            }
+
+            applyOverlayDefaults(false);
+
+            window.addEventListener('pageshow', (e) => {
+                if (e.persisted) applyOverlayDefaults(true);
+            });
+        })();
+
         (function enableOverlayRowClicks() {
             const overlaysPanel = document.getElementById('tab-panel-overlays');
             if (!overlaysPanel) return;

@@ -1035,8 +1035,11 @@
      *********************************************************************/
     function ensurePMTilesProtocol() {
         if (state.pmtilesProtocol || typeof pmtiles === 'undefined') return;
-        state.pmtilesProtocol = new pmtiles.Protocol();
-        maplibregl.addProtocol('pmtiles', state.pmtilesProtocol.tile);
+        if (!window.__sharedPMTilesProtocol) {
+            window.__sharedPMTilesProtocol = new pmtiles.Protocol();
+            maplibregl.addProtocol('pmtiles', window.__sharedPMTilesProtocol.tile);
+        }
+        state.pmtilesProtocol = window.__sharedPMTilesProtocol;
     }
 
     function bindMapEventsOnce() {

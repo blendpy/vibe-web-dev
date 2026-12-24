@@ -401,14 +401,18 @@ map.on('click', (e) => {
     const isLayerVisible = (id) =>
         map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
 
+
     if (
         isLayerVisible('lyr-of-airports') ||
         isLayerVisible('lyr-opensatellites') ||
         isLayerVisible('lyr-oc-lines') ||
-        (typeof isOpenWikiVisible === 'function' && isOpenWikiVisible())
+        (typeof isOpenWikiVisible === 'function' && isOpenWikiVisible()) ||
+        (typeof isOpenWatershedVisible === 'function' && isOpenWatershedVisible())
     ) {
         return;
     }
+
+
 
     if (e.defaultPrevented || e.originalEvent?._skipMapInspect) return;
 
