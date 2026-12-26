@@ -1,0 +1,9 @@
+{
+  "filter_redirects": true,
+  "include_type": true,
+  "snap_km": 2.5,
+  "streams_path": "/home/billx/WORK/VIBE Start/GIS/DATA/Water/WorldRivers/Streams Step4 Populate MinMaxWatershed.gpkg",
+  "use_fallback_langs": true,
+  "use_hybrid": true,
+  "use_stream_snap": true
+}

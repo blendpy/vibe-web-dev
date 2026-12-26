@@ -1,0 +1,11 @@
+{
+  "append_unmatched_wd": true,
+  "gdw_path": "/home/billx/WORK/VIBE Start/GIS/DATA/Water/dams/GDW_barriers.gpkg",
+  "merge_wikidata": true,
+  "min_cap_mcm": 100.0,
+  "min_height_m": 50.0,
+  "snap_km": 4.0,
+  "streams_path": "/home/billx/WORK/VIBE Start/GIS/DATA/Water/WorldRivers/Streams Step4 Populate MinMaxWatershed.gpkg",
+  "use_stream_join": true,
+  "wikidata_js_path": "/home/billx/WORK/VIBE Start/webdev/worldmap/js/dams_data_wikidata.js"
+}

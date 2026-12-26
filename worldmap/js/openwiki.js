@@ -4,8 +4,9 @@
  * - Emoji Markers toggle checkbox (offline canvas sprites)
  * - Name-Keyword Rescue toggle checkbox + live rescued count report
  * - Embedded airport wikiSlug lookup + non-stop flights display & fallback
- * - Shared Wikipedia Summary / Elevation switcher across all 3 tabs
+ * - Shared Wikipedia Summary / Elevation switcher across all tabs
  * - Uncropped thumbnails + automatic B&W / graphic photo replacement
+ * - Multilingual (en/es/pt/fr) waterfall & major dam summary cards
  *************************************************************************/
 (function () {
     const SRC_GEOJSON  = 'src-openwiki-geojson';
@@ -513,7 +514,14 @@
                 [
                     'all',
                     ['any', ['==', baseExpr, 'building'], ['==', baseExpr, 'other']],
-                    ['any', ['in', 'airport', nmExpr], ['in', 'airfield', nmExpr], ['in', 'aerodrome', nmExpr]]
+                    [
+                        'any',
+                        ['in', 'airport', nmExpr],
+                        ['in', 'airfield', nmExpr],
+                        ['in', 'aerodrome', nmExpr],
+                        ['in', 'heliport', nmExpr],
+                        ['in', 'air base', nmExpr]
+                    ]
                 ]
             ]
         ];
@@ -667,7 +675,7 @@
         if (state.mode === 'demo') {
             el.textContent = `Starter set · ${state.useEmoji ? 'emoji icons' : 'circle markers'}`;
         } else if (minInlinks > 0) {
-            const natureMin = Math.round(minInlinks * 0.1);
+            const natureMin = Math.round(minInlinks * 0.2);
             el.textContent = `z${zoom.toFixed(1)} · cities ≥ ${minInlinks.toLocaleString()} (nature ≥ ${natureMin.toLocaleString()}, all waterfalls)`;
         } else {
             el.textContent = `z${zoom.toFixed(1)} · showing all places in selected categories`;
@@ -760,7 +768,7 @@
                     <button type="button" id="wiki-clear-selection" class="hidden text-[10px] text-slate-400 hover:text-slate-700 cursor-pointer">Clear</button>
                 </div>
                 <div id="wiki-summary-body" class="text-xs text-slate-500 leading-relaxed">
-                    Click an airport or Wiki-Place marker on the map to view its Wikipedia summary here.
+                    Click an airport, waterfall, dam, or Wiki-Place marker on the map to view its Wikipedia summary here.
                 </div>
             </div>
         `;
@@ -1628,7 +1636,7 @@
                 </div>
             </div>
         `;
-         if (state.autoScrollSummary) scrollSummaryIntoView('smooth');
+        if (state.autoScrollSummary) scrollSummaryIntoView('smooth');
     }
 
     /**
@@ -1657,6 +1665,7 @@
         const body = document.getElementById('wiki-summary-body');
         const clearBtn = document.getElementById('wiki-clear-selection');
         if (clearBtn) clearBtn.classList.remove('hidden');
+        setHeaderZoomTarget(null, null);
         if (!body) return;
 
         const reqId = ++state.activeReqId;
@@ -2026,11 +2035,21 @@
         });
     }
 
-    async function fetchArticlePhotoList(slug) {
-        if (state.mediaCache.has(slug)) return state.mediaCache.get(slug);
+    function parseWikiLangSlug(rawSlug) {
+        const str = String(rawSlug || '').trim();
+        const m = str.match(/^(en|es|pt|fr):(.+)$/i);
+        if (m) {
+            return { lang: m[1].toLowerCase(), slug: m[2].trim().replace(/ /g, '_') };
+        }
+        return { lang: 'en', slug: str.replace(/ /g, '_') };
+    }
+
+    async function fetchArticlePhotoList(slug, lang = 'en') {
+        const cacheKey = `${lang}:${slug}`;
+        if (state.mediaCache.has(cacheKey)) return state.mediaCache.get(cacheKey);
 
         try {
-            const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(slug)}`);
+            const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(slug)}`);
             if (!res.ok) return [];
             const payload = await res.json();
             const items = Array.isArray(payload.items) ? payload.items : [];
@@ -2059,7 +2078,7 @@
                 if (photos.length >= 8) break;
             }
 
-            state.mediaCache.set(slug, photos);
+            state.mediaCache.set(cacheKey, photos);
             return photos;
         } catch {
             return [];
@@ -2083,38 +2102,69 @@
         }[c]));
     }
 
-    async function fetchWikiSummary(slug) {
+    async function fetchWikiSummary(slug, lang = 'en') {
         if (!slug) return null;
-        if (state.summaryCache.has(slug)) return state.summaryCache.get(slug);
+        const cacheKey = `${lang}:${slug}`;
+        if (state.summaryCache.has(cacheKey)) return state.summaryCache.get(cacheKey);
         try {
-            const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`);
+            const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`);
             if (!res.ok) return null;
             const data = await res.json();
             if (!data || data.type === 'https://mediawiki.org/wiki/HyperSwitch/errors/not_found') {
                 return null;
             }
-            state.summaryCache.set(slug, data);
+            state.summaryCache.set(cacheKey, data);
             return data;
         } catch {
             return null;
         }
     }
 
-    function clearSelection() {
-        state.activeReqId++;
-        state.activeArticle = null;
+    function setHeaderZoomTarget(lon, lat) {
+        const zoomBtn = document.getElementById('wiki-zoom-selection');
+        if (!zoomBtn) return;
+
+        const valid =
+            lon !== null && lon !== undefined && lon !== '' &&
+            lat !== null && lat !== undefined && lat !== '' &&
+            Number.isFinite(Number(lon)) && Number.isFinite(Number(lat));
+
+        if (!valid) {
+            zoomBtn.classList.add('hidden');
+            zoomBtn.onclick = null;
+            return;
+        }
+
+        const targetLon = Number(lon);
+        const targetLat = Number(lat);
+        zoomBtn.classList.remove('hidden');
+        zoomBtn.onclick = () => {
+            if (typeof flyToWatershedPoint === 'function') {
+                flyToWatershedPoint(targetLon, targetLat);
+            }
+        };
+    }
+
+    function clearSelectedWikiRing() {
         if (typeof map !== 'undefined' && map && map.getSource(SRC_SELECTED)) {
             map.getSource(SRC_SELECTED).setData({ type: 'FeatureCollection', features: [] });
         }
+    }
+
+    function clearSelection() {
+        state.activeReqId++;
+        state.activeArticle = null;
+        clearSelectedWikiRing();
+        setHeaderZoomTarget(null, null);
         document.getElementById('wiki-clear-selection')?.classList.add('hidden');
         const body = document.getElementById('wiki-summary-body');
         if (body) {
-            body.innerHTML = 'Click an airport or Wiki-Place marker on the map to view its Wikipedia summary here.';
+            body.innerHTML = 'Click an airport, waterfall, dam, or Wiki-Place marker on the map to view its Wikipedia summary here.';
         }
         window.setInspectorMode('elevation');
     }
 
-    async function hydrateWikiArticle(body, slug, coords, data, fallbackUrl, reqId, airportMeta = null) {
+    async function hydrateWikiArticle(body, slug, coords, data, fallbackUrl, reqId, airportMeta = null, lang = 'en', waterfallMeta = null) {
         if (coords && map.getSource(SRC_SELECTED)) {
             map.getSource(SRC_SELECTED).setData({
                 type: 'FeatureCollection',
@@ -2128,9 +2178,11 @@
 
         const articleState = {
             slug,
+            lang,
             data,
             fallbackUrl,
             airportMeta,
+            waterfallMeta,
             photos: leadThumb ? [{ thumbUrl: leadThumb, fullUrl: leadFull }] : [],
             photoIdx: 0,
             mediaLoaded: false
@@ -2147,7 +2199,7 @@
         }
 
         if (needsReplacement) {
-            const altPhotos = await fetchArticlePhotoList(slug);
+            const altPhotos = await fetchArticlePhotoList(slug, lang);
             if (reqId !== state.activeReqId || state.activeArticle !== articleState) return;
             articleState.mediaLoaded = true;
 
@@ -2198,6 +2250,7 @@
         const body = document.getElementById('wiki-summary-body');
         const clearBtn = document.getElementById('wiki-clear-selection');
         if (clearBtn) clearBtn.classList.remove('hidden');
+        setHeaderZoomTarget(null, null);
         if (!body) return;
 
         const reqId = ++state.activeReqId;
@@ -2206,7 +2259,7 @@
             ? `https://en.wikipedia.org/?curid=${encodeURIComponent(pageId)}`
             : `https://en.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
 
-        let data = state.summaryCache.get(slug);
+        let data = state.summaryCache.get(`en:${slug}`);
         if (!data) {
             body.innerHTML = `
                 <div class="space-y-2">
@@ -2247,7 +2300,7 @@
         if (!art.mediaLoaded) {
             const btn = document.getElementById('wiki-next-photo-btn');
             if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
-            const extra = await fetchArticlePhotoList(art.slug);
+            const extra = await fetchArticlePhotoList(art.slug, art.lang || 'en');
             art.mediaLoaded = true;
             const seen = new Set(art.photos.map((p) => (p.file || p.thumbUrl).toLowerCase()));
             for (const p of extra) {
@@ -2268,13 +2321,240 @@
         }
     }
 
+    function buildDamBannerHtml(damMeta, lang = 'en') {
+        if (!damMeta) return '';
+        const parts = [];
+        if (damMeta.capacity_mw !== null && damMeta.capacity_mw !== undefined && Number.isFinite(Number(damMeta.capacity_mw))) {
+            parts.push(`<b class="font-mono-code">${Number(damMeta.capacity_mw).toLocaleString()} MW</b>`);
+        }
+        if (damMeta.cap_mcm !== null && damMeta.cap_mcm !== undefined && Number(damMeta.cap_mcm) > 0) {
+            const mcm = Number(damMeta.cap_mcm);
+            const stTxt = mcm >= 1000
+                ? `${(mcm >= 100000 ? Math.round(mcm / 1000).toLocaleString() : (mcm / 1000).toFixed(1).replace(/\.0$/, ''))} km&sup3;`
+                : `${Math.round(mcm).toLocaleString()} MCM`;
+            parts.push(`Storage: <b class="font-mono-code">${stTxt}</b>`);
+        }
+        if (damMeta.area_skm !== null && damMeta.area_skm !== undefined && Number(damMeta.area_skm) > 0) {
+            parts.push(`Area: <b class="font-mono-code">${Number(damMeta.area_skm).toLocaleString()} km&sup2;</b>`);
+        }
+        if (damMeta.height_m !== null && damMeta.height_m !== undefined && Number.isFinite(Number(damMeta.height_m))) {
+            parts.push(`Height: <b class="font-mono-code">${Number(damMeta.height_m)} m</b>`);
+        }
+        if (damMeta.year !== null && damMeta.year !== undefined && Number(damMeta.year) > 0) {
+            parts.push(`Built: <b class="font-mono-code">${Math.round(Number(damMeta.year))}</b>`);
+        }
+        if (damMeta.hasStream) {
+            const dis = Number(damMeta.dischargeCms);
+            const up = Number(damMeta.uplandSkm);
+            if (Number.isFinite(dis) && dis > 0) {
+                parts.push(`Flow: <b class="font-mono-code">${dis.toLocaleString()} m&sup3;/s</b>`);
+            }
+            if (Number.isFinite(up) && up > 0) {
+                parts.push(`Basin: <b class="font-mono-code">${up.toLocaleString()} km&sup2;</b>`);
+            }
+        }
+        const subParts = [damMeta.country].filter(Boolean);
+        if (damMeta.gdw_id) subParts.push(`GDW ${damMeta.gdw_id}`);
+        const tierBadge = damMeta.tier
+            ? `<span class="px-1 py-0.5 rounded bg-amber-500/20 text-amber-900 border border-amber-400/70 font-mono-code text-[9px] font-bold shrink-0">T${escapeHtml(damMeta.tier)}</span>`
+            : '';
+        const langBadge = lang && lang !== 'en' && damMeta.wikiSlug
+            ? `<span class="px-1 py-0.5 rounded bg-teal-600 text-white font-mono-code text-[9px] font-bold uppercase shrink-0">${escapeHtml(lang)}</span>`
+            : '';
+
+        return `
+            <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/90 text-[11px] text-slate-900 space-y-0.5">
+                <div class="flex items-center gap-1.5 font-medium flex-wrap">
+                    <span class="inline-block w-2.5 h-2.5 rounded-[2px] bg-slate-800 border border-amber-400 shrink-0"></span>
+                    <span>${parts.length ? parts.join(' &middot; ') : 'Dam'}</span>
+                    ${tierBadge}
+                    ${langBadge}
+                </div>
+                ${subParts.length ? `<div class="text-[10px] text-slate-600">${escapeHtml(subParts.join(' · '))}</div>` : ''}
+            </div>
+        `;
+    }
+
+
+
+
+
+
+    function renderWaterfallFallbackCard(container, wfMeta, lang = 'en') {
+        if (!container) return;
+        const isDam = !!wfMeta.isDam;
+        const label = isDam ? 'Dam' : 'Waterfall';
+        const hasLinkedSlug = !isDam || !!String(wfMeta.wikiSlug || '').trim();
+        const isUnnamed = /^Unnamed Dam\b/i.test(wfMeta.name || '');
+        const msg = hasLinkedSlug
+            ? 'No Wikipedia summary available right now.'
+            : 'No Wikipedia article linked for this GDW barrier.';
+        const searchHtml = isUnnamed ? '' : `
+                <div class="pt-0.5">
+                    <a href="${escapeHtml(`https://${lang}.wikipedia.org/w/index.php?search=${encodeURIComponent(wfMeta.name || label)}`)}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline">
+                        Search on Wikipedia
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </a>
+                </div>`;
+        container.innerHTML = `
+            <div class="space-y-2">
+                <div class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(wfMeta.name || label)}</div>
+                ${buildWaterfallBannerHtml(wfMeta, lang)}
+                <p class="text-[11px] text-slate-400">${msg}</p>
+                ${searchHtml}
+            </div>
+        `;
+        if (state.autoScrollSummary) scrollSummaryIntoView('smooth');
+    }
+
+    window.openWikiForDam = async function (damMeta) {
+        if (!damMeta) return;
+        const tagged = { ...damMeta, isDam: true };
+        window.setInspectorMode('wiki');
+        state.autoScrollSummary = true;
+        if (typeof setLeftPanelCollapsed === 'function') setLeftPanelCollapsed(false);
+        scrollSummaryIntoView('smooth');
+        clearSelectedWikiRing();
+
+        const body = document.getElementById('wiki-summary-body');
+        const clearBtn = document.getElementById('wiki-clear-selection');
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        setHeaderZoomTarget(tagged.lon, tagged.lat);
+        if (!body) return;
+
+        const reqId = ++state.activeReqId;
+        state.activeArticle = null;
+
+        // Skip Wikipedia fetch for GDW-only dams without a linked wikiSlug
+        const rawSlug = String(tagged.wikiSlug || '').trim();
+        if (!rawSlug) {
+            renderWaterfallFallbackCard(body, tagged, 'en');
+            return;
+        }
+
+        const { lang, slug } = parseWikiLangSlug(rawSlug);
+        const bannerHtml = buildDamBannerHtml(tagged, lang);
+
+        body.innerHTML = `
+            <div class="space-y-2">
+                <div class="font-bold text-slate-900 text-sm">${escapeHtml(tagged.name || 'Dam')}</div>
+                ${bannerHtml}
+                <div class="text-[11px] text-slate-400">
+                    <i class="fa-solid fa-spinner fa-spin mr-1"></i>Loading Wikipedia summary...
+                </div>
+            </div>
+        `;
+
+        const data = await fetchWikiSummary(slug, lang);
+        if (reqId !== state.activeReqId) return;
+        if (!data) {
+            renderWaterfallFallbackCard(body, tagged, lang);
+            return;
+        }
+
+        const fallbackUrl = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
+        await hydrateWikiArticle(body, slug, null, data, fallbackUrl, reqId, null, lang, tagged);
+    };
+
+
+
+
+
+
+    function buildWaterfallBannerHtml(wfMeta, lang = 'en') {
+        if (!wfMeta) return '';
+        if (wfMeta.isDam) return buildDamBannerHtml(wfMeta, lang);
+
+        const parts = [];
+        if (wfMeta.height_m !== null && wfMeta.height_m !== undefined && Number.isFinite(Number(wfMeta.height_m))) {
+            parts.push(`Height: <b class="font-mono-code">${Number(wfMeta.height_m)} m</b>`);
+        }
+        if (wfMeta.hasStream) {
+            const dis = Number(wfMeta.dischargeCms);
+            const up = Number(wfMeta.uplandSkm);
+            if (Number.isFinite(dis) && dis > 0) {
+                parts.push(`Flow: <b class="font-mono-code">${dis.toLocaleString()} m&sup3;/s</b>`);
+            }
+            if (Number.isFinite(up) && up > 0) {
+                parts.push(`Basin: <b class="font-mono-code">${up.toLocaleString()} km&sup2;</b>`);
+            }
+        } else if (wfMeta.hasBasin) {
+            parts.push('Enclosing basin');
+        }
+        const subParts = [wfMeta.country, wfMeta.type].filter(Boolean);
+        const tierBadge = wfMeta.tier
+            ? `<span class="px-1 py-0.5 rounded bg-cyan-600/15 text-cyan-800 border border-cyan-300 font-mono-code text-[9px] font-bold shrink-0">T${escapeHtml(wfMeta.tier)}</span>`
+            : '';
+        const langBadge = lang && lang !== 'en'
+            ? `<span class="px-1 py-0.5 rounded bg-teal-600 text-white font-mono-code text-[9px] font-bold uppercase shrink-0">${escapeHtml(lang)}</span>`
+            : '';
+
+        return `
+            <div class="px-2.5 py-1.5 rounded-lg bg-cyan-50 border border-cyan-200/80 text-[11px] text-cyan-950 space-y-0.5">
+                <div class="flex items-center gap-1.5 font-medium flex-wrap">
+                    <i class="fa-solid fa-droplet text-cyan-600 text-[10px]"></i>
+                    <span>${parts.length ? parts.join(' &middot; ') : 'Waterfall'}</span>
+                    ${tierBadge}
+                    ${langBadge}
+                </div>
+                ${subParts.length ? `<div class="text-[10px] text-cyan-800/80">${escapeHtml(subParts.join(' · '))}</div>` : ''}
+            </div>
+        `;
+    }
+
+    
+
+    
+
+    window.openWikiForWaterfall = async function (wfMeta) {
+        if (!wfMeta) return;
+        window.setInspectorMode('wiki');
+        state.autoScrollSummary = true;
+        if (typeof setLeftPanelCollapsed === 'function') setLeftPanelCollapsed(false);
+        scrollSummaryIntoView('smooth');
+        clearSelectedWikiRing();
+
+        const body = document.getElementById('wiki-summary-body');
+        const clearBtn = document.getElementById('wiki-clear-selection');
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        setHeaderZoomTarget(wfMeta.lon, wfMeta.lat);
+        if (!body) return;
+
+        const reqId = ++state.activeReqId;
+        state.activeArticle = null;
+
+        const { lang, slug } = parseWikiLangSlug(wfMeta.wikiSlug || wfMeta.name || '');
+        const bannerHtml = buildWaterfallBannerHtml(wfMeta, lang);
+
+        body.innerHTML = `
+            <div class="space-y-2">
+                <div class="font-bold text-slate-900 text-sm">${escapeHtml(wfMeta.name || 'Waterfall')}</div>
+                ${bannerHtml}
+                <div class="text-[11px] text-slate-400">
+                    <i class="fa-solid fa-spinner fa-spin mr-1"></i>Loading Wikipedia summary...
+                </div>
+            </div>
+        `;
+
+        const data = await fetchWikiSummary(slug, lang);
+        if (reqId !== state.activeReqId) return;
+        if (!data) {
+            renderWaterfallFallbackCard(body, wfMeta, lang);
+            return;
+        }
+
+        const fallbackUrl = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
+        await hydrateWikiArticle(body, slug, null, data, fallbackUrl, reqId, null, lang, wfMeta);
+    };
+
     function renderSummaryCard(container, art) {
-        const { data, fallbackUrl, photos, photoIdx, airportMeta } = art;
+        const { data, fallbackUrl, photos, photoIdx, airportMeta, waterfallMeta, lang = 'en' } = art;
         const displayTitle = data.title || 'Wikipedia Article';
         const extract = data.extract || 'No summary text available for this article.';
         const pageUrl = data.content_urls?.desktop?.page || fallbackUrl;
         const curPhoto = photos[photoIdx] || null;
-        const nonstopHtml = buildNonstopBannerHtml(airportMeta);
+        const topBannerHtml = buildNonstopBannerHtml(airportMeta) || buildWaterfallBannerHtml(waterfallMeta, lang);
 
         const thumbHtml = curPhoto ? `
             <div class="wiki-thumb-wrap group relative flex items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
@@ -2298,7 +2578,7 @@
 
         container.innerHTML = `
             <div class="space-y-2">
-                ${nonstopHtml}
+                ${topBannerHtml}
                 ${thumbHtml}
                 <a href="${escapeHtml(pageUrl)}" target="_blank" rel="noopener noreferrer"
                     class="block font-bold text-sm text-slate-900 hover:text-sky-600 transition-colors leading-snug">
@@ -2314,6 +2594,8 @@
                 </div>
             </div>
         `;
+
+        document.getElementById('wiki-next-photo-btn')?.addEventListener('click', cycleNextPhoto);
 
         const imgEl = document.getElementById('wiki-active-thumb');
         if (imgEl) {
@@ -2337,7 +2619,7 @@
     function init() {
         buildPanelUI();
         if (typeof map !== 'undefined' && map) {
-            if (map.loaded()) {
+            if (window.__mapLoaded || map.loaded()) {
                 ensureBaseSourcesAndLayers();
             } else {
                 map.once('load', ensureBaseSourcesAndLayers);

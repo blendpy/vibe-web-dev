@@ -1,0 +1,13 @@
+{
+  "dedupe_nearby": true,
+  "filter_redirects": true,
+  "include_hydro_stations": true,
+  "min_capacity_mw": 250,
+  "min_height_m": 80,
+  "min_sitelinks": 8,
+  "snap_km": 4.0,
+  "streams_path": "/home/billx/WORK/VIBE Start/GIS/DATA/Water/WorldRivers/Streams Step4 Populate MinMaxWatershed.gpkg",
+  "use_fallback_langs": true,
+  "use_major_cutoff": true,
+  "use_stream_snap": true
+}
