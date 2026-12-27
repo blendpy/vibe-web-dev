@@ -818,36 +818,31 @@ def export_merged_water_bodies(
                 minzoom = compute_minzoom(area_skm, cap_mcm, is_matched, max_zoom)
                 mz_counts[minzoom] = mz_counts.get(minzoom, 0) + 1
 
+                rname = fix_all_caps_name(clean_str(raw_rname))
+                dname = fix_all_caps_name(clean_str(raw_dname))
+
                 if is_matched:
                     props = {'t': 1, 'GDW_ID': gdw_id}
+                    res_label = rname or dname
+                    if res_label:
+                        props['n'] = res_label
+                    if area_skm is not None:
+                        props['a'] = area_skm
                     gdw_matched += 1
                 else:
                     props = {'t': 1, 'GDW_ID': gdw_id}
-                    rname = fix_all_caps_name(clean_str(raw_rname))
-                    dname = fix_all_caps_name(clean_str(raw_dname))
-
-                    if is_matched:
-                        props = {'t': 1, 'GDW_ID': gdw_id}
-                        res_label = rname or dname
-                        if res_label:
-                            props['n'] = res_label
-                        if area_skm is not None:
-                            props['a'] = area_skm
-                        gdw_matched += 1
-                    else:
-                        props = {'t': 1, 'GDW_ID': gdw_id}
-                        hgt_m = round_compact(clean_num(raw_hgt, min_val=1.0, max_val=450.0))
-                        if rname:
-                            props['RES_NAME'] = rname
-                        if dname:
-                            props['DAM_NAME'] = dname
-                        if cap_mcm is not None:
-                            props['CAP_MCM'] = cap_mcm
-                        if area_skm is not None:
-                            props['AREA_SKM'] = area_skm
-                        if hgt_m is not None:
-                            props['DAM_HGT_M'] = hgt_m
-                        gdw_unmatched += 1
+                    hgt_m = round_compact(clean_num(raw_hgt, min_val=1.0, max_val=450.0))
+                    if rname:
+                        props['RES_NAME'] = rname
+                    if dname:
+                        props['DAM_NAME'] = dname
+                    if cap_mcm is not None:
+                        props['CAP_MCM'] = cap_mcm
+                    if area_skm is not None:
+                        props['AREA_SKM'] = area_skm
+                    if hgt_m is not None:
+                        props['DAM_HGT_M'] = hgt_m
+                    gdw_unmatched += 1
 
 
 

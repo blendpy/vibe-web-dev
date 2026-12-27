@@ -659,21 +659,20 @@
                             </label>
                         </div>
 
-                        <!-- Row 6: Compact Info Readout (only shown after clicking a stream/waterfall/basin) -->
+                        <!-- Row 6: US Hydrography (USGS NHD) -->
+                        <div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
+                            <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="US &amp; border watersheds — rivers and lakes">
+                                <input type="checkbox" id="toggle-hydro" autocomplete="off" onchange="toggleOverlay('hydro', this.checked)" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
+                                <i class="fa-solid fa-water text-sky-500 text-[10px]"></i>
+                                <span>US Hydrography (USGS NHD)</span>
+                            </label>
+                        </div>
+
+                        <!-- Row 7: Compact Info Readout (only shown after clicking a stream/waterfall/basin) -->
                         <div id="ws-info-box" class="layer-controls hidden bg-white border border-slate-200 rounded px-2 py-1 font-mono-code text-[10px] text-slate-700 leading-snug"></div>
                     </div>
 
-                    <!-- US Hydrography -->
-                    <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <i class="fa-solid fa-water text-sky-500 text-xs"></i>
-                                <span class="text-xs font-bold text-slate-800">US Hydrography (USGS NHD)</span>
-                            </div>
-                            <p class="layer-subtitle text-[11px] text-slate-500 mt-0.5">US &amp; border watersheds — rivers and lakes</p>
-                        </div>
-                        <input type="checkbox" id="toggle-hydro" autocomplete="off" onchange="toggleOverlay('hydro', this.checked)" class="layer-toggle mt-0.5 w-4 h-4 accent-sky-600 rounded cursor-pointer" />
-                    </div>
+                    
 
                     <!-- Global Ocean Currents -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
