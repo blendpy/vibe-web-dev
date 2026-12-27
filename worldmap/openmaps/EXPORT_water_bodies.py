@@ -23,9 +23,9 @@ SOURCE_LAYER_NAME = 'water_bodies'
 CONFIG_FILE = os.path.join(SCRIPT_DIR, 'water_bodies_export_config.json')
 
 COORD_PRECISION = 4          # ~11 m precision (matches Step 7 Basins)
-DEFAULT_MIN_LAKE_KM2 = 2.0       # Strictly greater than (> 2.0 km2) south of 49°N; all GDW reservoirs kept
+DEFAULT_MIN_LAKE_KM2 = 1.0       # Strictly greater than (> 1.0 km2) south of 49°N; all GDW reservoirs kept
 NORTH_LAT_CUTOFF = 49.0          # 49th parallel north
-DEFAULT_MIN_LAKE_NORTH_KM2 = 4.0 # Strictly greater than (> 4.0 km2) north of 49°N
+DEFAULT_MIN_LAKE_NORTH_KM2 = 7.0 # Strictly greater than (> 7.0 km2) north of 49°N
 DEFAULT_MAX_ZOOM = 9         # ~19 m/tile-unit at equator; MapLibre overzooms cleanly beyond z9
 DEFAULT_SIMPLIFY = 0.0       # 0 = off; try 1.5 - 2.0 if archive exceeds 100 MB
 GITHUB_LIMIT_MB = 100.0
@@ -59,6 +59,23 @@ def clean_str(val):
     if s.lower() in MISSING_STRINGS:
         return ''
     return s
+
+
+def fix_all_caps_name(name):
+    """If the entire name is uppercase, convert to Title Case with 'Mc' handling."""
+    if not name or not name.isupper():
+        return name
+
+    # Convert to title case across word boundaries (handles hyphens, spaces, apostrophes)
+    titled = name.title()
+
+    # Restore 'Mc' capitalization (e.g., Mcculloch -> McCulloch, Mcbride -> McBride)
+    titled = re.sub(
+        r'\bMc([a-z])',
+        lambda m: 'Mc' + m.group(1).upper(),
+        titled,
+    )
+    return titled
 
 
 def clean_num(val, min_val=0.0, max_val=None):
@@ -806,20 +823,33 @@ def export_merged_water_bodies(
                     gdw_matched += 1
                 else:
                     props = {'t': 1, 'GDW_ID': gdw_id}
-                    rname = clean_str(raw_rname)
-                    dname = clean_str(raw_dname)
-                    hgt_m = round_compact(clean_num(raw_hgt, min_val=1.0, max_val=450.0))
-                    if rname:
-                        props['RES_NAME'] = rname
-                    if dname:
-                        props['DAM_NAME'] = dname
-                    if cap_mcm is not None:
-                        props['CAP_MCM'] = cap_mcm
-                    if area_skm is not None:
-                        props['AREA_SKM'] = area_skm
-                    if hgt_m is not None:
-                        props['DAM_HGT_M'] = hgt_m
-                    gdw_unmatched += 1
+                    rname = fix_all_caps_name(clean_str(raw_rname))
+                    dname = fix_all_caps_name(clean_str(raw_dname))
+
+                    if is_matched:
+                        props = {'t': 1, 'GDW_ID': gdw_id}
+                        res_label = rname or dname
+                        if res_label:
+                            props['n'] = res_label
+                        if area_skm is not None:
+                            props['a'] = area_skm
+                        gdw_matched += 1
+                    else:
+                        props = {'t': 1, 'GDW_ID': gdw_id}
+                        hgt_m = round_compact(clean_num(raw_hgt, min_val=1.0, max_val=450.0))
+                        if rname:
+                            props['RES_NAME'] = rname
+                        if dname:
+                            props['DAM_NAME'] = dname
+                        if cap_mcm is not None:
+                            props['CAP_MCM'] = cap_mcm
+                        if area_skm is not None:
+                            props['AREA_SKM'] = area_skm
+                        if hgt_m is not None:
+                            props['DAM_HGT_M'] = hgt_m
+                        gdw_unmatched += 1
+
+
 
                 props_json = json.dumps(props, separators=(',', ':'), ensure_ascii=False)
                 out_f.write(
@@ -965,7 +995,7 @@ def export_merged_water_bodies(
 
                     is_res = (ltype == 2)
                     area_r = round_compact(area_val)
-                    lname = clean_str(raw_lname)
+                    lname = fix_all_caps_name(clean_str(raw_lname))
                     props = {'t': 1 if is_res else 0}
                     if lname:
                         props['n'] = lname

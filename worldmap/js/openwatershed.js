@@ -2,7 +2,7 @@
  * OPENWATERSHED.JS — Global Streams, Nested 3-Tier Watersheds,
  * Waterfalls, Hybrid Major/T4 Dams & Merged Lakes/Reservoirs
  * - Lazy-loaded controller; registers 22 basin/stream PMTiles on first toggle
- * - Lazy-loads ./js/waterfalls_data.js, ./worldmaps/dams_data.js (T1-T3),
+ * - Lazy-loads ./js/waterfalls_data.js, ./openmaps/dams_data.js (T1-T3),
  *   dams_t4.pmtiles (T4 z8+), and water_bodies.pmtiles (GDW + HydroLAKES)
  * - Reads PMTiles header minZoom/maxZoom explicitly so MapLibre overzooms
  *   cleanly past z9 (z10+) instead of requesting nonexistent higher tiles
@@ -14,7 +14,7 @@
     const PMTILES_BASE = 'https://blendpy.github.io/bigdata/worldmap/pmtiles';
 
     // Merged GDW Reservoirs + HydroLAKES archive (replaces gdw_reservoirs.pmtiles)
-    const WATER_CACHE_BUST = '1'; // Bump when re-uploading a rebuilt water_bodies.pmtiles
+    const WATER_CACHE_BUST = '2'; // Bump when re-uploading a rebuilt water_bodies.pmtiles
     const WATER_HTTP_URL = `${PMTILES_BASE}/water_bodies.pmtiles?v=${WATER_CACHE_BUST}`;
     const WATER_PMTILES_URL = `pmtiles://${WATER_HTTP_URL}`;
     const WATER_SOURCE_LAYER = 'water_bodies';
@@ -64,6 +64,7 @@
     const LYR_WATER_SELECTED_OUTLINE = 'water-bodies-selected-outline';
     const LYR_WATER_LAKE_SEL_FILL = 'water-selected-lake-fill';
     const LYR_WATER_LAKE_SEL_OUTLINE = 'water-selected-lake-outline';
+    const LYR_WATER_LABELS = 'water-bodies-labels';
 
     // All 11 stream PMTiles archives (2 global + 9 continents)
     const STREAM_ARCHIVES = [
@@ -857,6 +858,40 @@
                 }, beforeId);
             }
 
+
+
+            if (!map.getLayer(LYR_WATER_LABELS)) {
+                const beforeWaterLabels = getFirstExistingLayerId([LYR_WF_LABELS, LYR_DAM_LABELS]);
+                map.addLayer({
+                    id: LYR_WATER_LABELS,
+                    type: 'symbol',
+                    source: SRC_WATER,
+                    'source-layer': WATER_SOURCE_LAYER,
+                    minzoom: 2,
+                    filter: ['any', ['has', 'n'], ['has', 'RES_NAME'], ['has', 'DAM_NAME']],
+                    layout: {
+                        visibility: 'none',
+                        'text-field': ['coalesce', ['get', 'n'], ['get', 'RES_NAME'], ['get', 'DAM_NAME']],
+                        'text-font': ['Noto Sans Bold'],
+                        'text-size': [
+                            'interpolate', ['linear'], ['zoom'],
+                            2, 10.5,
+                            6, 12.0,
+                            10, 13.5
+                        ],
+                        'text-optional': true,
+                        'text-padding': 3,
+                        'symbol-sort-key': ['-', 0, ['to-number', ['coalesce', ['get', 'a'], ['get', 'AREA_SKM'], 0], 0]]
+                    },
+                    paint: {
+                        'text-color': '#0369a1',
+                        'text-halo-color': 'rgba(255, 255, 255, 0.92)',
+                        'text-halo-width': 1.6
+                    }
+                }, beforeWaterLabels);
+            }
+
+
             state.waterInitialized = true;
             applyWaterSelectedFilter();
             syncLayerVisibilities();
@@ -1441,21 +1476,22 @@
                     type: 'symbol',
                     source: SRC_DAM_T4,
                     'source-layer': DAMS_T4_SOURCE_LAYER,
-                    minzoom: 10,
-                    filter: ['has', 'n'],
+                    minzoom: 9,
+                    filter: ['any', ['has', 'n'], ['has', 'r']],
                     layout: {
                         visibility: 'none',
-                        'text-field': ['get', 'n'],
-                        'text-font': ['Noto Sans Regular'],
+                        'text-field': ['coalesce', ['get', 'n'], ['get', 'r']],
+                        'text-font': ['Noto Sans Bold'],
                         'text-size': [
                             'interpolate', ['linear'], ['zoom'],
-                            10, 9.5,
-                            12, 11.0
+                            9,  9.5,
+                            11, 10.5,
+                            13, 11.5
                         ],
                         'text-offset': [0, 0.95],
                         'text-anchor': 'top',
                         'text-optional': true,
-                        'text-padding': 4
+                        'text-padding': 3
                     },
                     paint: {
                         'text-color': '#334155',
@@ -1562,6 +1598,10 @@
         syncPairedLabelUI('ws-toggle-dams', 'ws-dam-labels', 'ws-dam-labels-wrap');
     }
 
+    function syncLakeControlsUI() {
+        syncPairedLabelUI('ws-toggle-reservoirs', 'ws-lake-labels', 'ws-lake-labels-wrap');
+    }
+
     function clearHoverCursorIfNeeded() {
         if (!state.wfVisible && !state.damVisible && !state.waterVisible && state.markerHovering && typeof map !== 'undefined' && map) {
             state.markerHovering = false;
@@ -1636,6 +1676,7 @@
 
     async function setWaterBodiesEnabled(enabled) {
         state.waterVisible = !!enabled;
+        syncLakeControlsUI();
 
         if (!state.waterVisible) {
             clearHoverCursorIfNeeded();
@@ -1711,6 +1752,14 @@
             }
         }
 
+
+        const lakeLabelsWanted = state.visible && state.waterVisible && !!document.getElementById('ws-lake-labels')?.checked;
+        const damLabelsWanted = state.visible && state.damVisible && !!document.getElementById('ws-dam-labels')?.checked;
+
+        // If both lake and dam labels are ON, show ONLY lake labels
+        const showLakeLabels = lakeLabelsWanted;
+        const showDamLabels = damLabelsWanted && !lakeLabelsWanted;
+
         if (state.waterInitialized) {
             const showAllWater = state.visible && state.waterVisible;
             const showSelWater = state.visible && state.selectedWaterFilter !== null;
@@ -1721,6 +1770,7 @@
             if (map.getLayer(LYR_WATER_SELECTED_OUTLINE)) map.setLayoutProperty(LYR_WATER_SELECTED_OUTLINE, 'visibility', showSelWater ? 'visible' : 'none');
             if (map.getLayer(LYR_WATER_LAKE_SEL_FILL)) map.setLayoutProperty(LYR_WATER_LAKE_SEL_FILL, 'visibility', showSelLake ? 'visible' : 'none');
             if (map.getLayer(LYR_WATER_LAKE_SEL_OUTLINE)) map.setLayoutProperty(LYR_WATER_LAKE_SEL_OUTLINE, 'visibility', showSelLake ? 'visible' : 'none');
+            if (map.getLayer(LYR_WATER_LABELS)) map.setLayoutProperty(LYR_WATER_LABELS, 'visibility', showLakeLabels ? 'visible' : 'none');
         }
 
         if (state.wfInitialized) {
@@ -1731,7 +1781,6 @@
             if (map.getLayer(LYR_WF_LABELS)) map.setLayoutProperty(LYR_WF_LABELS, 'visibility', showWfLabels ? 'visible' : 'none');
         }
 
-        const showDamLabels = state.visible && state.damVisible && !!document.getElementById('ws-dam-labels')?.checked;
         if (map.getLayer(LYR_DAM_SELECTED)) {
             const showDamHalo = state.visible && (
                 state.damVisible || state.selectedDamQid !== null || state.selectedT4GdwId !== null
@@ -2762,6 +2811,7 @@
         document.getElementById('ws-toggle-reservoirs')?.addEventListener('change', (e) => {
             setWaterBodiesEnabled(e.target.checked);
         });
+        document.getElementById('ws-lake-labels')?.addEventListener('change', syncLayerVisibilities);
 
         document.getElementById('ws-btn-clear')?.addEventListener('click', () => {
             window.clearWatershedSelection();
@@ -2770,6 +2820,7 @@
         syncModeButtonsUI();
         syncWaterfallControlsUI();
         syncDamControlsUI();
+        syncLakeControlsUI();
     }
 
     /*********************************************************************
@@ -2841,6 +2892,7 @@
             }
             syncWaterfallControlsUI();
             syncDamControlsUI();
+            syncLakeControlsUI();
             syncLayerVisibilities();
         };
 

@@ -646,14 +646,17 @@
                             </label>
                         </div>
 
-                        <!-- Row 5: Merged Lakes & GDW Reservoirs -->
+                        <!-- Row 5: Merged Lakes & GDW Reservoirs + Labels -->
                         <div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
                             <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="Show natural lakes (HydroLAKES) and all GDW reservoirs underneath streams &amp; dams. Click any reservoir to highlight its dam (T1-T3 or T4 at z8+) &amp; trace its stream network.">
                                 <input type="checkbox" id="ws-toggle-reservoirs" autocomplete="off" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
                                 <span class="inline-block w-3 h-2.5 rounded-[2px] bg-sky-500/60 border border-sky-700 shrink-0"></span>
                                 <span>Lakes &amp; Reservoirs</span>
                             </label>
-                            <span class="text-[9.5px] text-slate-400">Under dams</span>
+                            <label id="ws-lake-labels-wrap" class="flex items-center gap-1 opacity-50 cursor-not-allowed text-slate-500 select-none" title="Show named lake labels (takes priority over dam labels when both are on)">
+                                <input type="checkbox" id="ws-lake-labels" checked autocomplete="off" disabled class="w-3 h-3 accent-sky-600 rounded cursor-pointer" />
+                                <span>Labels</span>
+                            </label>
                         </div>
 
                         <!-- Row 6: Compact Info Readout (only shown after clicking a stream/waterfall/basin) -->
