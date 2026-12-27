@@ -2,7 +2,7 @@
  * OPENWATERSHED.JS — Global Streams, Nested 3-Tier Watersheds,
  * Waterfalls, Hybrid Major/T4 Dams & Merged Lakes/Reservoirs
  * - Lazy-loaded controller; registers 22 basin/stream PMTiles on first toggle
- * - Lazy-loads ./js/waterfalls_data.js, ./js/dams_data.js (T1-T3),
+ * - Lazy-loads ./js/waterfalls_data.js, ./worldmaps/dams_data.js (T1-T3),
  *   dams_t4.pmtiles (T4 z8+), and water_bodies.pmtiles (GDW + HydroLAKES)
  * - Reads PMTiles header minZoom/maxZoom explicitly so MapLibre overzooms
  *   cleanly past z9 (z10+) instead of requesting nonexistent higher tiles
@@ -31,8 +31,8 @@
     const DAMS_T4_MIN_DISPLAY_ZOOM = 8;
 
     // If you moved these data files into ./openmaps/, update these two paths:
-    const WATERFALLS_DATA_URL = './js/waterfalls_data.js';
-    const DAMS_DATA_URL = './js/dams_data.js';
+    const WATERFALLS_DATA_URL = './openmaps/waterfalls_data.js';
+    const DAMS_DATA_URL = './openmaps/dams_data.js';
 
     const CLICK_TOLERANCE_PX = 16;
     const MARKER_CLICK_TOLERANCE_PX = 14;
