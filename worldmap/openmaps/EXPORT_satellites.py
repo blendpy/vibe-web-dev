@@ -11,7 +11,7 @@ from tkinter import messagebox, scrolledtext, ttk
 
 BASE_URL = 'https://celestrak.org/NORAD/elements/gp.php'
 CELESTRAK_WEB_URL = 'https://celestrak.org/NORAD/elements/'
-OUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'opensatellites_data.js')
+OUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'satellites_data.js')
 
 # (group_key, display_label, max_count or None for all)
 GROUPS = [
@@ -188,7 +188,7 @@ def build_satellites_data(log_fn=print):
 
 
 def inspect_existing_output():
-    """Read summary stats from an existing opensatellites_data.js file if present."""
+    """Read summary stats from an existing satellites_data.js file if present."""
     if not os.path.isfile(OUT_FILE):
         return None
     try:
@@ -279,14 +279,14 @@ class OpenSatellitesBuilderApp(tk.Tk):
         # --- 2. Satellite Data & Output Format Description ---
         out_frame = ttk.LabelFrame(
             self.setup_container,
-            text='Satellite Data & Output Format (opensatellites_data.js)',
+            text='Satellite Data & Output Format (satellites_data.js)',
             padding=10,
         )
         out_frame.pack(fill='x', pady=(0, 10))
 
         out_desc = (
             'Compiles a deduplicated browser dataset (window.SATELLITES_DATA) used by '
-            'opensatellites.js and satellite.js (SGP4) to compute real-time satellite positions, '
+            'satellites.js and satellite.js (SGP4) to compute real-time satellite positions, '
             'speeds, altitudes, ground tracks, and horizon footprints completely offline:\n'
             '  • TLE Orbital Elements — Two standardized 69-character lines per satellite '
             'encoding orbital inclination, eccentricity, mean motion, and epoch timestamp.\n'
@@ -299,14 +299,14 @@ class OpenSatellitesBuilderApp(tk.Tk):
         # --- 3. Current Output Status & Per-Group Table ---
         stats_frame = ttk.LabelFrame(
             self.setup_container,
-            text='Satellite Dataset Summary (opensatellites_data.js)',
+            text='Satellite Dataset Summary (satellites_data.js)',
             padding=10,
         )
         stats_frame.pack(fill='both', expand=True, pady=(0, 10))
 
         self.file_status_lbl = ttk.Label(
             stats_frame,
-            text='Checking for existing opensatellites_data.js...',
+            text='Checking for existing satellites_data.js...',
             font=('TkDefaultFont', 9, 'bold'),
         )
         self.file_status_lbl.pack(anchor='w')
@@ -346,7 +346,7 @@ class OpenSatellitesBuilderApp(tk.Tk):
 
         self.run_btn = ttk.Button(
             act_row,
-            text='Download & Build opensatellites_data.js',
+            text='Download & Build satellites_data.js',
             command=self.start_build,
         )
         self.run_btn.pack(side='left')
@@ -418,17 +418,17 @@ class OpenSatellitesBuilderApp(tk.Tk):
             self._apply_summary(info, from_existing=True)
         else:
             self.file_status_lbl.configure(
-                text='Status: opensatellites_data.js has not been built yet.',
+                text='Status: satellites_data.js has not been built yet.',
                 foreground='#b45309',
             )
             self.metrics_lbl.configure(
-                text='Click "Download & Build opensatellites_data.js" below to fetch current TLEs.'
+                text='Click "Download & Build satellites_data.js" below to fetch current TLEs.'
             )
 
     def _apply_summary(self, summary, from_existing=False):
         tag = 'Existing snapshot loaded' if from_existing else 'Build complete'
         self.file_status_lbl.configure(
-            text=f'{tag}: opensatellites_data.js ({summary["size_kb"]:,.1f} KB)',
+            text=f'{tag}: satellites_data.js ({summary["size_kb"]:,.1f} KB)',
             foreground='#15803d',
         )
 
@@ -481,7 +481,7 @@ class OpenSatellitesBuilderApp(tk.Tk):
         self._apply_summary(summary, from_existing=False)
 
         msg = (
-            f'Saved opensatellites_data.js ({summary["size_kb"]:,.1f} KB)\n\n'
+            f'Saved satellites_data.js ({summary["size_kb"]:,.1f} KB)\n\n'
             f'Total satellites: {summary["total_satellites"]:,}\n'
             f'Snapshot UTC: {summary["generated_at"]}'
         )

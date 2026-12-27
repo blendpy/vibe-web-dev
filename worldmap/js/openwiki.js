@@ -2459,7 +2459,61 @@
 
 
 
+    function buildLakeBannerHtml(lakeMeta) {
+        if (!lakeMeta) return '';
+        const parts = [];
+        if (lakeMeta.area_skm !== null && lakeMeta.area_skm !== undefined && Number(lakeMeta.area_skm) > 0) {
+            parts.push(`Area: <b class="font-mono-code">${Number(lakeMeta.area_skm).toLocaleString()} km&sup2;</b>`);
+        }
+        return `
+            <div class="px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200/90 text-[11px] text-slate-900">
+                <div class="flex items-center gap-1.5 font-medium flex-wrap">
+                    <span class="inline-block w-2.5 h-2.5 rounded-[2px] bg-sky-400 border border-sky-600 shrink-0"></span>
+                    <span>${parts.length ? parts.join(' &middot; ') : 'Natural Lake'}</span>
+                </div>
+                <div class="text-[10px] text-slate-600 mt-0.5">HydroLAKES natural water body</div>
+            </div>
+        `;
+    }
 
+    window.openWikiForLake = function (lakeMeta) {
+        if (!lakeMeta) return;
+        window.setInspectorMode('wiki');
+        state.autoScrollSummary = true;
+        if (typeof setLeftPanelCollapsed === 'function') setLeftPanelCollapsed(false);
+        scrollSummaryIntoView('smooth');
+        clearSelectedWikiRing();
+
+        const body = document.getElementById('wiki-summary-body');
+        const clearBtn = document.getElementById('wiki-clear-selection');
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        setHeaderZoomTarget(lakeMeta.lon, lakeMeta.lat);
+        if (!body) return;
+
+        ++state.activeReqId;
+        state.activeArticle = null;
+
+        const name = String(lakeMeta.name || 'Unnamed Lake').trim();
+        const isNamed = !!lakeMeta.isNamed && !/^Unnamed Lake\b/i.test(name);
+        const searchHtml = isNamed
+            ? `<div class="pt-0.5">
+                    <a href="${escapeHtml(`https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(name)}`)}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline">
+                        Search on Wikipedia
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </a>
+                </div>`
+            : `<p class="text-[11px] text-slate-400">No lake name recorded in HydroLAKES.</p>`;
+
+        body.innerHTML = `
+            <div class="space-y-2">
+                <div class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(name)}</div>
+                ${buildLakeBannerHtml(lakeMeta)}
+                ${searchHtml}
+            </div>
+        `;
+        if (state.autoScrollSummary) scrollSummaryIntoView('smooth');
+    };
 
 
     function buildWaterfallBannerHtml(wfMeta, lang = 'en') {

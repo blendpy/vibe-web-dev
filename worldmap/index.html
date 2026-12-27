@@ -646,13 +646,12 @@
                             </label>
                         </div>
 
-                        <!-- Row 5: All GDW Reservoir Polygons -->
+                        <!-- Row 5: Merged Lakes & GDW Reservoirs -->
                         <div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
-                            <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="Show all 35,295 GDW reservoir polygons (underneath streams &amp; dams). Click any reservoir to highlight its dam &amp; trace its stream network.">
+                            <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="Show natural lakes (HydroLAKES) and all GDW reservoirs underneath streams &amp; dams. Click any reservoir to highlight its dam (T1-T3 or T4 at z8+) &amp; trace its stream network.">
                                 <input type="checkbox" id="ws-toggle-reservoirs" autocomplete="off" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
                                 <span class="inline-block w-3 h-2.5 rounded-[2px] bg-sky-500/60 border border-sky-700 shrink-0"></span>
-                                <span>Reservoirs</span>
-                                <span class="text-[9.5px] font-mono-code text-slate-400">(35k)</span>
+                                <span>Lakes &amp; Reservoirs</span>
                             </label>
                             <span class="text-[9.5px] text-slate-400">Under dams</span>
                         </div>
@@ -995,7 +994,7 @@
             // 1. Airports & Flight Routes (keeps original script order)
             const flights = makeEnsure(
                 'flights',
-                ['./js/openflights_data.js', './js/wiki_airports_data.js', './js/openflights.js'],
+                ['./openmaps/airportflights_data.js', './openmaps/airports_wiki_data.js', './js/openflights.js'],
                 'Airports & Flight Routes'
             );
 
@@ -1073,7 +1072,7 @@
                 'satellites',
                 [
                     'https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js',
-                    './js/opensatellites_data.js',
+                    './openmaps/satellites_data.js',
                     './js/opensatellites.js'
                 ],
                 'Satellites & Orbits'
@@ -1135,7 +1134,7 @@
             // 3. Global Ocean Currents (keeps original script order)
             const ocean = makeEnsure(
                 'oceancurrents',
-                ['./js/openoceancurrents.js', './js/openoceancurrents_data.js'],
+                ['./js/openoceancurrents.js', './openmaps/oceancurrents_data.js'],
                 'Global Ocean Currents'
             );
 

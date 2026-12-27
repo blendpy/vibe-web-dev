@@ -1,22 +1,43 @@
 /*************************************************************************
  * OPENWATERSHED.JS — Global Streams, Nested 3-Tier Watersheds,
- * Waterfalls, Major Dams & GDW Reservoir Polygons
- * - Lazy-loaded controller; registers 22 basin PMTiles on first toggle
- * - Lazy-loads ./js/waterfalls_data.js, ./js/dams_data.js & gdw_reservoirs.pmtiles
- * - Waterfalls (cyan circles) & Major Dams (slate/gold squares) share 3 zoom
- *   tiers: T1 (z1+), T2 (z4+), T3 (z6+)
- * - Selecting a dam auto-highlights its matching GDW reservoir polygon
- * - Selecting a reservoir polygon highlights its matching dam & traces the
- *   dam's stream network (or shows reservoir GDW stats if unmatched)
+ * Waterfalls, Hybrid Major/T4 Dams & Merged Lakes/Reservoirs
+ * - Lazy-loaded controller; registers 22 basin/stream PMTiles on first toggle
+ * - Lazy-loads ./js/waterfalls_data.js, ./js/dams_data.js (T1-T3),
+ *   dams_t4.pmtiles (T4 z8+), and water_bodies.pmtiles (GDW + HydroLAKES)
+ * - Reads PMTiles header minZoom/maxZoom explicitly so MapLibre overzooms
+ *   cleanly past z9 (z10+) instead of requesting nonexistent higher tiles
+ * - Water bodies (lakes & reservoirs) take click priority over streams
+ * - Clicking a reservoir highlights its T1-T3 or T4 dam & traces streams
+ * - Clicking a natural lake highlights it and opens the Lake card
  *************************************************************************/
 (function () {
     const PMTILES_BASE = 'https://blendpy.github.io/bigdata/worldmap/pmtiles';
-    const RESERVOIRS_PMTILES_URL = `pmtiles://${PMTILES_BASE}/gdw_reservoirs.pmtiles`;
-    const RESERVOIRS_SOURCE_LAYER = 'reservoirs';
+
+    // Merged GDW Reservoirs + HydroLAKES archive (replaces gdw_reservoirs.pmtiles)
+    const WATER_CACHE_BUST = '1'; // Bump when re-uploading a rebuilt water_bodies.pmtiles
+    const WATER_HTTP_URL = `${PMTILES_BASE}/water_bodies.pmtiles?v=${WATER_CACHE_BUST}`;
+    const WATER_PMTILES_URL = `pmtiles://${WATER_HTTP_URL}`;
+    const WATER_SOURCE_LAYER = 'water_bodies';
+    const WATER_FALLBACK_MINZOOM = 2;
+    const WATER_FALLBACK_MAXZOOM = 9;
+
+    // Tier 4 GDW barriers archive (~36k remaining dams, z8+)
+    const DAMS_T4_CACHE_BUST = '1'; // Bump when re-uploading a rebuilt dams_t4.pmtiles
+    const DAMS_T4_HTTP_URL = `${PMTILES_BASE}/dams_t4.pmtiles?v=${DAMS_T4_CACHE_BUST}`;
+    const DAMS_T4_PMTILES_URL = `pmtiles://${DAMS_T4_HTTP_URL}`;
+    const DAMS_T4_SOURCE_LAYER = 'dams_t4';
+    const DAMS_T4_FALLBACK_MINZOOM = 8;
+    const DAMS_T4_FALLBACK_MAXZOOM = 9;
+    const DAMS_T4_MIN_DISPLAY_ZOOM = 8;
+
+    // If you moved these data files into ./openmaps/, update these two paths:
     const WATERFALLS_DATA_URL = './js/waterfalls_data.js';
     const DAMS_DATA_URL = './js/dams_data.js';
+
     const CLICK_TOLERANCE_PX = 16;
     const MARKER_CLICK_TOLERANCE_PX = 14;
+    const T4_DAM_CLICK_TOLERANCE_PX = 12;
+    const WATER_CLICK_TOLERANCE_PX = 6;
 
     const SRC_WF = 'src-ws-waterfalls';
     const SRC_WF_SELECTED = 'src-ws-waterfalls-selected';
@@ -30,11 +51,19 @@
     const LYR_DAM_LABELS = 'lyr-ws-dams-labels';
     const LYR_DAM_SELECTED = 'lyr-ws-dams-selected';
 
-    const SRC_RES = 'src-gdw-reservoirs';
-    const LYR_RES_FILL = 'gdw-reservoirs-fill';
-    const LYR_RES_OUTLINE = 'gdw-reservoirs-outline';
-    const LYR_RES_SELECTED_FILL = 'gdw-reservoirs-selected-fill';
-    const LYR_RES_SELECTED_OUTLINE = 'gdw-reservoirs-selected-outline';
+    const SRC_DAM_T4 = 'src-ws-dams-t4';
+    const LYR_DAM_T4 = 'lyr-ws-dams-t4';
+    const LYR_DAM_T4_HIT = 'lyr-ws-dams-t4-hit';
+    const LYR_DAM_T4_LABELS = 'lyr-ws-dams-t4-labels';
+
+    const SRC_WATER = 'src-water-bodies';
+    const SRC_WATER_SELECTED_LAKE = 'src-water-selected-lake';
+    const LYR_WATER_FILL = 'water-bodies-fill';
+    const LYR_WATER_OUTLINE = 'water-bodies-outline';
+    const LYR_WATER_SELECTED_FILL = 'water-bodies-selected-fill';
+    const LYR_WATER_SELECTED_OUTLINE = 'water-bodies-selected-outline';
+    const LYR_WATER_LAKE_SEL_FILL = 'water-selected-lake-fill';
+    const LYR_WATER_LAKE_SEL_OUTLINE = 'water-selected-lake-outline';
 
     // All 11 stream PMTiles archives (2 global + 9 continents)
     const STREAM_ARCHIVES = [
@@ -69,8 +98,10 @@
 
     const NO_MATCH_FILTER = ['==', ['get', 'min_w'], -1];
     const NO_MATCH_BASIN_FILTER = ['==', ['get', 'min_w'], -1];
-    const RES_GDW_ID_EXPR = ['to-number', ['coalesce', ['get', 'GDW_ID'], ['get', 'gdw_id']], -1];
-    const NO_MATCH_RES_FILTER = ['==', RES_GDW_ID_EXPR, -1];
+    const WATER_TYPE_EXPR = ['to-number', ['coalesce', ['get', 't'], 0], 0];
+    const WATER_GDW_ID_EXPR = ['to-number', ['coalesce', ['get', 'GDW_ID'], ['get', 'gdw_id']], -1];
+    const NO_MATCH_WATER_FILTER = ['==', WATER_TYPE_EXPR, -1];
+    const DAM_T4_GDW_ID_EXPR = ['to-number', ['get', 'gdw_id'], -1];
 
     const baseLayerIds = [];
     const upLayerIds = [];
@@ -90,6 +121,8 @@
     const damByGdwId = new Map();
     const damTierCounts = { 1: 0, 2: 0, 3: 0 };
     let damDataLoadPromise = null;
+    let damT4InitPromise = null;
+    let waterInitPromise = null;
 
     const state = {
         visible: false,
@@ -104,11 +137,16 @@
         selectedWaterfallQid: null,
         damVisible: false,
         damInitialized: false,
-        lastDamMaxTier: null,
+        damT4Initialized: false,
+        damT4MinZoom: DAMS_T4_FALLBACK_MINZOOM,
+        lastDamFilterKey: null,
         selectedDamQid: null,
-        resVisible: false,
-        resInitialized: false,
-        selectedReservoirGdwId: null
+        selectedT4GdwId: null,
+        waterVisible: false,
+        waterInitialized: false,
+        selectedWaterFilter: null,
+        selectedReservoirGdwId: null,
+        selectedLakeGeom: null
     };
 
     const baseLineWidth = [
@@ -196,7 +234,7 @@
     function getMaxTierForZoom(z) {
         if (z < 4) return 1; // z1-z3: T1 only (major/global icons)
         if (z < 6) return 2; // z4-z5: T1 + T2 (regional)
-        return 3;            // z6+: all features
+        return 3;            // z6+: all T1-T3 (+ T4 PMTiles at z8+)
     }
 
     function updateTierBadge() {
@@ -206,7 +244,7 @@
         badge.textContent = `z${z.toFixed(1)} · ${getActiveTierLabel(z)}`;
     }
 
-    function updateCountBadge(elId, initialized, total, tierCounts, maxTier) {
+    function updateCountBadge(elId, initialized, total, tierCounts, maxTier, extraSuffix = '') {
         const countEl = document.getElementById(elId);
         if (!countEl || !initialized) return;
         if (total === 0) {
@@ -219,7 +257,7 @@
             const shown = tierCounts[1] + tierCounts[2];
             countEl.textContent = `(T1–2: ${shown.toLocaleString()}/${total.toLocaleString()})`;
         } else {
-            countEl.textContent = `(${total.toLocaleString()})`;
+            countEl.textContent = `(${total.toLocaleString()}${extraSuffix})`;
         }
     }
 
@@ -237,14 +275,24 @@
 
     function applyDamZoomFilter(force = false) {
         if (!state.damInitialized || typeof map === 'undefined' || !map) return;
-        const maxTier = getMaxTierForZoom(map.getZoom());
-        if (!force && maxTier === state.lastDamMaxTier) return;
-        state.lastDamMaxTier = maxTier;
+        const z = map.getZoom();
+        const maxTier = getMaxTierForZoom(z);
+        const t4Active = state.damT4Initialized && z >= state.damT4MinZoom;
+        const filterKey = `${maxTier}|${t4Active ? 1 : 0}`;
+        if (!force && filterKey === state.lastDamFilterKey) return;
+        state.lastDamFilterKey = filterKey;
 
         const tierFilter = maxTier >= 3 ? null : ['<=', ['get', 'tier'], maxTier];
         if (map.getLayer(LYR_DAM)) map.setFilter(LYR_DAM, tierFilter);
         if (map.getLayer(LYR_DAM_LABELS)) map.setFilter(LYR_DAM_LABELS, tierFilter);
-        updateCountBadge('ws-dam-count', state.damInitialized, damByQid.size, damTierCounts, maxTier);
+        updateCountBadge(
+            'ws-dam-count',
+            state.damInitialized,
+            damByQid.size,
+            damTierCounts,
+            maxTier,
+            t4Active ? ' + T4' : ''
+        );
     }
 
     function ensureSharedPMTilesProtocol() {
@@ -255,6 +303,26 @@
         }
     }
 
+    async function registerPMTilesHeader(httpUrl, fallbackMin, fallbackMax, label) {
+        let minZoom = fallbackMin;
+        let maxZoom = fallbackMax;
+        if (typeof pmtiles !== 'undefined' && window.__sharedPMTilesProtocol) {
+            try {
+                const archive = new pmtiles.PMTiles(httpUrl);
+                window.__sharedPMTilesProtocol.add(archive);
+                const header = await archive.getHeader();
+                if (header) {
+                    if (Number.isFinite(header.minZoom)) minZoom = header.minZoom;
+                    if (Number.isFinite(header.maxZoom)) maxZoom = header.maxZoom;
+                }
+                console.info(`[${label}] PMTiles header: minZoom=${minZoom}, maxZoom=${maxZoom}`);
+            } catch (err) {
+                console.warn(`[${label}] Header lookup failed; using fallback z${fallbackMin}-z${fallbackMax}:`, err);
+            }
+        }
+        return { minZoom, maxZoom };
+    }
+
     function getWatershedAnchorId() {
         if (typeof map === 'undefined' || !map) return undefined;
         if (map.getLayer('lyr-ref-transport')) return 'lyr-ref-transport';
@@ -263,7 +331,7 @@
         return undefined;
     }
 
-    function getReservoirAnchorId() {
+    function getWaterAnchorId() {
         if (typeof map === 'undefined' || !map) return undefined;
         if (map.getLayer('streams-base-t1')) return 'streams-base-t1';
         return getWatershedAnchorId();
@@ -629,69 +697,104 @@
     }
 
     /*********************************************************************
-     * 2. GDW RESERVOIR POLYGONS (PMTiles — UNDER STREAMS & DAMS)
+     * 2. MERGED LAKES & RESERVOIRS (water_bodies.pmtiles — UNDER STREAMS)
      *********************************************************************/
-    function ensureReservoirLayers() {
-        if (state.resInitialized || typeof map === 'undefined' || !map) return;
-        ensureSharedPMTilesProtocol();
+    function applyWaterSelectedFilter() {
+        if (!state.waterInitialized || typeof map === 'undefined' || !map) return;
+        const filter = state.selectedWaterFilter || NO_MATCH_WATER_FILTER;
+        if (map.getLayer(LYR_WATER_SELECTED_FILL)) map.setFilter(LYR_WATER_SELECTED_FILL, filter);
+        if (map.getLayer(LYR_WATER_SELECTED_OUTLINE)) map.setFilter(LYR_WATER_SELECTED_OUTLINE, filter);
 
-        try {
-            if (!map.getSource(SRC_RES)) {
-                map.addSource(SRC_RES, {
+        const lakeSrc = map.getSource(SRC_WATER_SELECTED_LAKE);
+        if (lakeSrc) {
+            lakeSrc.setData({
+                type: 'FeatureCollection',
+                features: state.selectedLakeGeom
+                    ? [{ type: 'Feature', geometry: state.selectedLakeGeom, properties: {} }]
+                    : []
+            });
+        }
+    }
+
+    function ensureWaterBodiesLayers() {
+        if (state.waterInitialized || typeof map === 'undefined' || !map) return Promise.resolve();
+        if (waterInitPromise) return waterInitPromise;
+
+        waterInitPromise = (async () => {
+            ensureSharedPMTilesProtocol();
+
+            const { minZoom, maxZoom } = await registerPMTilesHeader(
+                WATER_HTTP_URL,
+                WATER_FALLBACK_MINZOOM,
+                WATER_FALLBACK_MAXZOOM,
+                'WaterBodies'
+            );
+
+            if (!map.getSource(SRC_WATER)) {
+                map.addSource(SRC_WATER, {
                     type: 'vector',
-                    url: RESERVOIRS_PMTILES_URL
+                    url: WATER_PMTILES_URL,
+                    minzoom: minZoom,
+                    maxzoom: maxZoom
+                });
+            }
+
+            if (!map.getSource(SRC_WATER_SELECTED_LAKE)) {
+                map.addSource(SRC_WATER_SELECTED_LAKE, {
+                    type: 'geojson',
+                    data: { type: 'FeatureCollection', features: [] }
                 });
             }
 
             // Insert above basin fills/outlines and beneath stream lines & dam/waterfall markers
-            const beforeId = getReservoirAnchorId();
+            const beforeId = getWaterAnchorId();
 
-            if (!map.getLayer(LYR_RES_FILL)) {
+            if (!map.getLayer(LYR_WATER_FILL)) {
                 map.addLayer({
-                    id: LYR_RES_FILL,
+                    id: LYR_WATER_FILL,
                     type: 'fill',
-                    source: SRC_RES,
-                    'source-layer': RESERVOIRS_SOURCE_LAYER,
+                    source: SRC_WATER,
+                    'source-layer': WATER_SOURCE_LAYER,
                     layout: { visibility: 'none' },
                     paint: {
-                        'fill-color': '#0ea5e9',
+                        'fill-color': ['match', WATER_TYPE_EXPR, 1, '#0284c7', '#38bdf8'],
                         'fill-opacity': [
                             'interpolate', ['linear'], ['zoom'],
-                            2, 0.55,
-                            6, 0.42,
-                            11, 0.34
+                            2,  ['match', WATER_TYPE_EXPR, 1, 0.54, 0.42],
+                            6,  ['match', WATER_TYPE_EXPR, 1, 0.44, 0.34],
+                            11, ['match', WATER_TYPE_EXPR, 1, 0.36, 0.28]
                         ]
                     }
                 }, beforeId);
             }
 
-            if (!map.getLayer(LYR_RES_OUTLINE)) {
+            if (!map.getLayer(LYR_WATER_OUTLINE)) {
                 map.addLayer({
-                    id: LYR_RES_OUTLINE,
+                    id: LYR_WATER_OUTLINE,
                     type: 'line',
-                    source: SRC_RES,
-                    'source-layer': RESERVOIRS_SOURCE_LAYER,
+                    source: SRC_WATER,
+                    'source-layer': WATER_SOURCE_LAYER,
                     layout: { visibility: 'none' },
                     paint: {
-                        'line-color': '#0369a1',
+                        'line-color': ['match', WATER_TYPE_EXPR, 1, '#0369a1', '#0ea5e9'],
                         'line-width': [
                             'interpolate', ['linear'], ['zoom'],
-                            2, 0.5,
-                            7, 0.9,
-                            12, 1.3
+                            2, 0.45,
+                            7, 0.85,
+                            12, 1.25
                         ],
-                        'line-opacity': 0.72
+                        'line-opacity': ['match', WATER_TYPE_EXPR, 1, 0.72, 0.58]
                     }
                 }, beforeId);
             }
 
-            if (!map.getLayer(LYR_RES_SELECTED_FILL)) {
+            if (!map.getLayer(LYR_WATER_SELECTED_FILL)) {
                 map.addLayer({
-                    id: LYR_RES_SELECTED_FILL,
+                    id: LYR_WATER_SELECTED_FILL,
                     type: 'fill',
-                    source: SRC_RES,
-                    'source-layer': RESERVOIRS_SOURCE_LAYER,
-                    filter: NO_MATCH_RES_FILTER,
+                    source: SRC_WATER,
+                    'source-layer': WATER_SOURCE_LAYER,
+                    filter: NO_MATCH_WATER_FILTER,
                     layout: { visibility: 'none' },
                     paint: {
                         'fill-color': '#38bdf8',
@@ -700,13 +803,13 @@
                 }, beforeId);
             }
 
-            if (!map.getLayer(LYR_RES_SELECTED_OUTLINE)) {
+            if (!map.getLayer(LYR_WATER_SELECTED_OUTLINE)) {
                 map.addLayer({
-                    id: LYR_RES_SELECTED_OUTLINE,
+                    id: LYR_WATER_SELECTED_OUTLINE,
                     type: 'line',
-                    source: SRC_RES,
-                    'source-layer': RESERVOIRS_SOURCE_LAYER,
-                    filter: NO_MATCH_RES_FILTER,
+                    source: SRC_WATER,
+                    'source-layer': WATER_SOURCE_LAYER,
+                    filter: NO_MATCH_WATER_FILTER,
                     layout: { visibility: 'none' },
                     paint: {
                         'line-color': '#f59e0b',
@@ -721,10 +824,48 @@
                 }, beforeId);
             }
 
-            state.resInitialized = true;
-        } catch (err) {
-            console.warn('Could not initialize GDW reservoir layers:', err);
-        }
+            // Fallback highlight for unnamed natural lakes (no GDW_ID or name/area filter key)
+            if (!map.getLayer(LYR_WATER_LAKE_SEL_FILL)) {
+                map.addLayer({
+                    id: LYR_WATER_LAKE_SEL_FILL,
+                    type: 'fill',
+                    source: SRC_WATER_SELECTED_LAKE,
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'fill-color': '#38bdf8',
+                        'fill-opacity': 0.55
+                    }
+                }, beforeId);
+            }
+
+            if (!map.getLayer(LYR_WATER_LAKE_SEL_OUTLINE)) {
+                map.addLayer({
+                    id: LYR_WATER_LAKE_SEL_OUTLINE,
+                    type: 'line',
+                    source: SRC_WATER_SELECTED_LAKE,
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'line-color': '#f59e0b',
+                        'line-width': [
+                            'interpolate', ['linear'], ['zoom'],
+                            2, 1.4,
+                            6, 2.2,
+                            11, 3.0
+                        ],
+                        'line-opacity': 0.96
+                    }
+                }, beforeId);
+            }
+
+            state.waterInitialized = true;
+            applyWaterSelectedFilter();
+            syncLayerVisibilities();
+        })().catch((err) => {
+            waterInitPromise = null;
+            console.warn('Could not initialize water_bodies layers:', err);
+        });
+
+        return waterInitPromise;
     }
 
     function setSelectedReservoirGdwId(rawGdwId) {
@@ -732,16 +873,48 @@
             ? Number(rawGdwId)
             : null;
         state.selectedReservoirGdwId = gdwId;
+        state.selectedLakeGeom = null;
+        state.selectedWaterFilter = gdwId !== null
+            ? ['==', WATER_GDW_ID_EXPR, gdwId]
+            : null;
 
-        if (gdwId !== null && !state.resInitialized && state.initialized) {
-            ensureReservoirLayers();
+        if (gdwId !== null && !state.waterInitialized && state.initialized) {
+            ensureWaterBodiesLayers();
+            return;
         }
-        if (!state.resInitialized || typeof map === 'undefined' || !map) return;
+        applyWaterSelectedFilter();
+        syncLayerVisibilities();
+    }
 
-        const filter = gdwId !== null ? ['==', RES_GDW_ID_EXPR, gdwId] : NO_MATCH_RES_FILTER;
-        if (map.getLayer(LYR_RES_SELECTED_FILL)) map.setFilter(LYR_RES_SELECTED_FILL, filter);
-        if (map.getLayer(LYR_RES_SELECTED_OUTLINE)) map.setFilter(LYR_RES_SELECTED_OUTLINE, filter);
+    function setSelectedLakeHighlight(waterHit) {
+        state.selectedReservoirGdwId = null;
+        if (!waterHit) {
+            state.selectedWaterFilter = null;
+            state.selectedLakeGeom = null;
+            applyWaterSelectedFilter();
+            syncLayerVisibilities();
+            return;
+        }
 
+        const { typeCode, name, areaSkm, feat } = waterHit;
+        if (name) {
+            // Named lakes / unmatched Lake_type=2 reservoirs match seamlessly across tile borders
+            const clauses = [
+                ['==', WATER_TYPE_EXPR, typeCode],
+                ['==', ['get', 'n'], name]
+            ];
+            if (areaSkm !== null && Number.isFinite(areaSkm)) {
+                clauses.push(['==', ['get', 'a'], areaSkm]);
+            }
+            state.selectedWaterFilter = ['all', ...clauses];
+            state.selectedLakeGeom = null;
+        } else {
+            // Unnamed lakes highlight their rendered geometry directly
+            state.selectedWaterFilter = null;
+            state.selectedLakeGeom = feat && feat.geometry ? feat.geometry : null;
+        }
+
+        applyWaterSelectedFilter();
         syncLayerVisibilities();
     }
 
@@ -855,7 +1028,7 @@
         }
 
         if (!map.getLayer(LYR_WF_SELECTED)) {
-            const beforeHalo = getFirstExistingLayerId([LYR_WF, LYR_DAM, LYR_WF_LABELS, LYR_DAM_LABELS]);
+            const beforeHalo = getFirstExistingLayerId([LYR_DAM_T4, LYR_WF, LYR_DAM, LYR_DAM_T4_LABELS, LYR_WF_LABELS, LYR_DAM_LABELS]);
             map.addLayer({
                 id: LYR_WF_SELECTED,
                 type: 'circle',
@@ -871,7 +1044,7 @@
         }
 
         if (!map.getLayer(LYR_WF)) {
-            const beforeMarker = getFirstExistingLayerId([LYR_WF_LABELS, LYR_DAM_LABELS]);
+            const beforeMarker = getFirstExistingLayerId([LYR_DAM_T4_LABELS, LYR_WF_LABELS, LYR_DAM_LABELS]);
             map.addLayer({
                 id: LYR_WF,
                 type: 'circle',
@@ -951,7 +1124,7 @@
     }
 
     /*********************************************************************
-     * 4. MAJOR DAMS LAZY LOADER, SQUARE ICONS & 3-TIER LAYERS
+     * 4. HYBRID DAMS (T1-T3 dams_data.js + T4 dams_t4.pmtiles z8+)
      *********************************************************************/
     function ensureDamsDataScript() {
         return loadScriptOnce(
@@ -991,12 +1164,38 @@
             ['dam-icon-t1',   '#1e293b', '#fbbf24', '#ffffff'],
             ['dam-icon-t2',   '#334155', '#f59e0b', '#ffffff'],
             ['dam-icon-t3',   '#475569', '#fcd34d', '#ffffff'],
+            ['dam-icon-t4',   '#64748b', '#fde68a', '#ffffff'],
             ['dam-icon-none', '#64748b', '#cbd5e1', '#ffffff']
         ];
         for (const [id, fill, bar, stroke] of specs) {
             if (!map.hasImage(id)) {
                 map.addImage(id, createDamIconImage(fill, bar, stroke), { pixelRatio: 2 });
             }
+        }
+    }
+
+    function ensureDamSelectedLayer() {
+        if (typeof map === 'undefined' || !map) return;
+        if (!map.getSource(SRC_DAM_SELECTED)) {
+            map.addSource(SRC_DAM_SELECTED, {
+                type: 'geojson',
+                data: { type: 'FeatureCollection', features: [] }
+            });
+        }
+        if (!map.getLayer(LYR_DAM_SELECTED)) {
+            const beforeHalo = getFirstExistingLayerId([LYR_DAM_T4, LYR_WF, LYR_DAM, LYR_DAM_T4_LABELS, LYR_WF_LABELS, LYR_DAM_LABELS]);
+            map.addLayer({
+                id: LYR_DAM_SELECTED,
+                type: 'circle',
+                source: SRC_DAM_SELECTED,
+                layout: { visibility: 'none' },
+                paint: {
+                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 13, 8, 16, 14, 19],
+                    'circle-color': 'rgba(245, 158, 11, 0.34)',
+                    'circle-stroke-color': '#d97706',
+                    'circle-stroke-width': 2.5
+                }
+            }, beforeHalo);
         }
     }
 
@@ -1095,36 +1294,15 @@
         if (state.damInitialized || typeof map === 'undefined' || !map) return;
 
         ensureDamIcons();
+        ensureDamSelectedLayer();
         const geojson = buildDamsGeoJSON(payload);
 
         if (!map.getSource(SRC_DAM)) {
             map.addSource(SRC_DAM, { type: 'geojson', data: geojson });
         }
-        if (!map.getSource(SRC_DAM_SELECTED)) {
-            map.addSource(SRC_DAM_SELECTED, {
-                type: 'geojson',
-                data: { type: 'FeatureCollection', features: [] }
-            });
-        }
-
-        if (!map.getLayer(LYR_DAM_SELECTED)) {
-            const beforeHalo = getFirstExistingLayerId([LYR_WF, LYR_DAM, LYR_WF_LABELS, LYR_DAM_LABELS]);
-            map.addLayer({
-                id: LYR_DAM_SELECTED,
-                type: 'circle',
-                source: SRC_DAM_SELECTED,
-                layout: { visibility: 'none' },
-                paint: {
-                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 13, 8, 16, 14, 19],
-                    'circle-color': 'rgba(245, 158, 11, 0.34)',
-                    'circle-stroke-color': '#d97706',
-                    'circle-stroke-width': 2.5
-                }
-            }, beforeHalo);
-        }
 
         if (!map.getLayer(LYR_DAM)) {
-            const beforeMarker = getFirstExistingLayerId([LYR_WF_LABELS, LYR_DAM_LABELS]);
+            const beforeMarker = getFirstExistingLayerId([LYR_DAM_T4_LABELS, LYR_WF_LABELS, LYR_DAM_LABELS]);
             map.addLayer({
                 id: LYR_DAM,
                 type: 'symbol',
@@ -1183,10 +1361,172 @@
         applyDamZoomFilter(true);
     }
 
+    function ensureDamT4Layers() {
+        if (state.damT4Initialized || typeof map === 'undefined' || !map) return Promise.resolve();
+        if (damT4InitPromise) return damT4InitPromise;
+
+        damT4InitPromise = (async () => {
+            ensureSharedPMTilesProtocol();
+            ensureDamIcons();
+            ensureDamSelectedLayer();
+
+            const { minZoom, maxZoom } = await registerPMTilesHeader(
+                DAMS_T4_HTTP_URL,
+                DAMS_T4_FALLBACK_MINZOOM,
+                DAMS_T4_FALLBACK_MAXZOOM,
+                'DamsT4'
+            );
+            state.damT4MinZoom = minZoom;
+
+            if (!map.getSource(SRC_DAM_T4)) {
+                map.addSource(SRC_DAM_T4, {
+                    type: 'vector',
+                    url: DAMS_T4_PMTILES_URL,
+                    minzoom: minZoom,
+                    maxzoom: maxZoom
+                });
+            }
+
+            // Invisible tile-keeper layer so z8+ T4 dam data stays cached for reservoir clicks
+            // even when the Dams checkbox is OFF.
+            if (!map.getLayer(LYR_DAM_T4_HIT)) {
+                map.addLayer({
+                    id: LYR_DAM_T4_HIT,
+                    type: 'circle',
+                    source: SRC_DAM_T4,
+                    'source-layer': DAMS_T4_SOURCE_LAYER,
+                    minzoom: minZoom,
+                    layout: { visibility: 'none' },
+                    paint: {
+                        'circle-radius': 1,
+                        'circle-color': '#000000',
+                        'circle-opacity': 0.001
+                    }
+                });
+            }
+
+            // Insert T4 icons beneath T1-T3 major dams & waterfalls
+            const beforeT4 = getFirstExistingLayerId([LYR_WF, LYR_DAM, LYR_DAM_T4_LABELS, LYR_WF_LABELS, LYR_DAM_LABELS]);
+            if (!map.getLayer(LYR_DAM_T4)) {
+                map.addLayer({
+                    id: LYR_DAM_T4,
+                    type: 'symbol',
+                    source: SRC_DAM_T4,
+                    'source-layer': DAMS_T4_SOURCE_LAYER,
+                    minzoom: minZoom,
+                    layout: {
+                        visibility: 'none',
+                        'icon-image': [
+                            'case',
+                            ['>', ['to-number', ['coalesce', ['get', 'min_w'], 0], 0], 0], 'dam-icon-t4',
+                            'dam-icon-none'
+                        ],
+                        'icon-size': [
+                            'interpolate', ['linear'], ['zoom'],
+                            8,  0.34,
+                            10, 0.48,
+                            12, 0.62
+                        ],
+                        'icon-allow-overlap': true,
+                        'icon-ignore-placement': true
+                    }
+                }, beforeT4);
+            }
+
+            // Named T4 labels appear at z10+ when both Dams and Labels are ON
+            const beforeT4Labels = getFirstExistingLayerId([LYR_WF_LABELS, LYR_DAM_LABELS]);
+            if (!map.getLayer(LYR_DAM_T4_LABELS)) {
+                map.addLayer({
+                    id: LYR_DAM_T4_LABELS,
+                    type: 'symbol',
+                    source: SRC_DAM_T4,
+                    'source-layer': DAMS_T4_SOURCE_LAYER,
+                    minzoom: 10,
+                    filter: ['has', 'n'],
+                    layout: {
+                        visibility: 'none',
+                        'text-field': ['get', 'n'],
+                        'text-font': ['Noto Sans Regular'],
+                        'text-size': [
+                            'interpolate', ['linear'], ['zoom'],
+                            10, 9.5,
+                            12, 11.0
+                        ],
+                        'text-offset': [0, 0.95],
+                        'text-anchor': 'top',
+                        'text-optional': true,
+                        'text-padding': 4
+                    },
+                    paint: {
+                        'text-color': '#334155',
+                        'text-halo-color': 'rgba(255, 255, 255, 0.90)',
+                        'text-halo-width': 1.4
+                    }
+                }, beforeT4Labels);
+            }
+
+            state.damT4Initialized = true;
+            applyDamZoomFilter(true);
+            syncLayerVisibilities();
+        })().catch((err) => {
+            damT4InitPromise = null;
+            console.warn('Could not initialize dams_t4 PMTiles layers:', err);
+        });
+
+        return damT4InitPromise;
+    }
+
+    function parseT4DamFeature(feat) {
+        if (!feat || !feat.geometry || feat.geometry.type !== 'Point') return null;
+        const coords = feat.geometry.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) return null;
+        const lon = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+
+        const p = feat.properties || {};
+        const gdwId = cleanGdwNumProp(p.gdw_id, 1);
+        if (gdwId === null) return null;
+        const idInt = Math.round(gdwId);
+
+        const label = cleanGdwStrProp(p.n);
+        const river = cleanGdwStrProp(p.r);
+        const name = label || (river ? `Unnamed Dam (${river})` : `Unnamed Dam (GDW ${idInt})`);
+
+        const minW = cleanGdwNumProp(p.min_w, 1) || 0;
+        const maxW = cleanGdwNumProp(p.max_w, 1) || 0;
+        const up = cleanGdwNumProp(p.up, 0) || 0;
+        const dis = cleanGdwNumProp(p.dis, 0) || 0;
+
+        return {
+            qid: `GDW_${idInt}`,
+            gdw_id: idInt,
+            lon,
+            lat,
+            name,
+            country: '',
+            height_m: cleanGdwNumProp(p.h, 1, 450),
+            capacity_mw: null,
+            cap_mcm: cleanGdwNumProp(p.m, 0),
+            area_skm: cleanGdwNumProp(p.a, 0),
+            year: cleanGdwNumProp(p.y, 1000, 2035),
+            sitelinks: 0,
+            wiki_slug: '',
+            ws: (minW > 0 && maxW > 0) ? [Math.round(minW), Math.round(maxW), Math.round(up), dis] : null,
+            tier: 4
+        };
+    }
+
     function setSelectedDamMarker(dam) {
-        state.selectedDamQid = dam ? dam.qid : null;
-        if (!state.damInitialized || typeof map === 'undefined' || !map) return;
-        const src = map.getSource(SRC_DAM_SELECTED);
+        if (dam && dam.tier === 4) {
+            state.selectedDamQid = null;
+            state.selectedT4GdwId = dam.gdw_id;
+        } else {
+            state.selectedDamQid = dam ? dam.qid : null;
+            state.selectedT4GdwId = null;
+        }
+
+        const src = (typeof map !== 'undefined' && map) ? map.getSource(SRC_DAM_SELECTED) : null;
         if (!src) return;
         src.setData({
             type: 'FeatureCollection',
@@ -1223,7 +1563,7 @@
     }
 
     function clearHoverCursorIfNeeded() {
-        if (!state.wfVisible && !state.damVisible && !state.resVisible && state.markerHovering && typeof map !== 'undefined' && map) {
+        if (!state.wfVisible && !state.damVisible && !state.waterVisible && state.markerHovering && typeof map !== 'undefined' && map) {
             state.markerHovering = false;
             map.getCanvas().style.cursor = '';
         }
@@ -1281,6 +1621,9 @@
             ensureDamLayers(payload);
             applyDamZoomFilter(true);
             syncLayerVisibilities();
+            if (state.initialized) {
+                await ensureDamT4Layers();
+            }
         } catch (err) {
             state.damVisible = false;
             const chk = document.getElementById('ws-toggle-dams');
@@ -1291,28 +1634,29 @@
         }
     }
 
-    async function setReservoirsEnabled(enabled) {
-        state.resVisible = !!enabled;
+    async function setWaterBodiesEnabled(enabled) {
+        state.waterVisible = !!enabled;
 
-        if (!state.resVisible) {
+        if (!state.waterVisible) {
             clearHoverCursorIfNeeded();
             syncLayerVisibilities();
             return;
         }
 
         if (state.initialized) {
-            ensureReservoirLayers();
+            await ensureWaterBodiesLayers();
+            ensureDamT4Layers();
             syncLayerVisibilities();
         }
 
-        // Preload dams_data.js quietly so clicking any reservoir can highlight its dam & trace streams
+        // Preload dams_data.js quietly so clicking any T1-T3 reservoir highlights its dam & traces streams
         if (!state.damInitialized) {
             try {
                 const payload = await ensureDamsDataScript();
                 if (!state.damInitialized) ensureDamLayers(payload);
                 syncLayerVisibilities();
             } catch (err) {
-                console.warn('Could not preload dams_data.js for reservoir linking:', err);
+                console.warn('Could not preload dams_data.js for water body linking:', err);
             }
         }
     }
@@ -1367,13 +1711,16 @@
             }
         }
 
-        if (state.resInitialized) {
-            const showAllRes = state.visible && state.resVisible;
-            const showSelRes = state.visible && state.selectedReservoirGdwId !== null;
-            if (map.getLayer(LYR_RES_FILL)) map.setLayoutProperty(LYR_RES_FILL, 'visibility', showAllRes ? 'visible' : 'none');
-            if (map.getLayer(LYR_RES_OUTLINE)) map.setLayoutProperty(LYR_RES_OUTLINE, 'visibility', showAllRes ? 'visible' : 'none');
-            if (map.getLayer(LYR_RES_SELECTED_FILL)) map.setLayoutProperty(LYR_RES_SELECTED_FILL, 'visibility', showSelRes ? 'visible' : 'none');
-            if (map.getLayer(LYR_RES_SELECTED_OUTLINE)) map.setLayoutProperty(LYR_RES_SELECTED_OUTLINE, 'visibility', showSelRes ? 'visible' : 'none');
+        if (state.waterInitialized) {
+            const showAllWater = state.visible && state.waterVisible;
+            const showSelWater = state.visible && state.selectedWaterFilter !== null;
+            const showSelLake = state.visible && state.selectedLakeGeom !== null;
+            if (map.getLayer(LYR_WATER_FILL)) map.setLayoutProperty(LYR_WATER_FILL, 'visibility', showAllWater ? 'visible' : 'none');
+            if (map.getLayer(LYR_WATER_OUTLINE)) map.setLayoutProperty(LYR_WATER_OUTLINE, 'visibility', showAllWater ? 'visible' : 'none');
+            if (map.getLayer(LYR_WATER_SELECTED_FILL)) map.setLayoutProperty(LYR_WATER_SELECTED_FILL, 'visibility', showSelWater ? 'visible' : 'none');
+            if (map.getLayer(LYR_WATER_SELECTED_OUTLINE)) map.setLayoutProperty(LYR_WATER_SELECTED_OUTLINE, 'visibility', showSelWater ? 'visible' : 'none');
+            if (map.getLayer(LYR_WATER_LAKE_SEL_FILL)) map.setLayoutProperty(LYR_WATER_LAKE_SEL_FILL, 'visibility', showSelLake ? 'visible' : 'none');
+            if (map.getLayer(LYR_WATER_LAKE_SEL_OUTLINE)) map.setLayoutProperty(LYR_WATER_LAKE_SEL_OUTLINE, 'visibility', showSelLake ? 'visible' : 'none');
         }
 
         if (state.wfInitialized) {
@@ -1384,18 +1731,31 @@
             if (map.getLayer(LYR_WF_LABELS)) map.setLayoutProperty(LYR_WF_LABELS, 'visibility', showWfLabels ? 'visible' : 'none');
         }
 
+        const showDamLabels = state.visible && state.damVisible && !!document.getElementById('ws-dam-labels')?.checked;
+        if (map.getLayer(LYR_DAM_SELECTED)) {
+            const showDamHalo = state.visible && (
+                state.damVisible || state.selectedDamQid !== null || state.selectedT4GdwId !== null
+            );
+            map.setLayoutProperty(LYR_DAM_SELECTED, 'visibility', showDamHalo ? 'visible' : 'none');
+        }
+
         if (state.damInitialized) {
             const showDam = state.visible && state.damVisible;
-            const showDamHalo = state.visible && (state.damVisible || state.selectedDamQid !== null);
-            const showDamLabels = showDam && !!document.getElementById('ws-dam-labels')?.checked;
             if (map.getLayer(LYR_DAM)) map.setLayoutProperty(LYR_DAM, 'visibility', showDam ? 'visible' : 'none');
-            if (map.getLayer(LYR_DAM_SELECTED)) map.setLayoutProperty(LYR_DAM_SELECTED, 'visibility', showDamHalo ? 'visible' : 'none');
             if (map.getLayer(LYR_DAM_LABELS)) map.setLayoutProperty(LYR_DAM_LABELS, 'visibility', showDamLabels ? 'visible' : 'none');
+        }
+
+        if (state.damT4Initialized) {
+            const showT4 = state.visible && state.damVisible;
+            const keepT4Loaded = state.visible && (state.damVisible || state.waterVisible);
+            if (map.getLayer(LYR_DAM_T4_HIT)) map.setLayoutProperty(LYR_DAM_T4_HIT, 'visibility', keepT4Loaded ? 'visible' : 'none');
+            if (map.getLayer(LYR_DAM_T4)) map.setLayoutProperty(LYR_DAM_T4, 'visibility', showT4 ? 'visible' : 'none');
+            if (map.getLayer(LYR_DAM_T4_LABELS)) map.setLayoutProperty(LYR_DAM_T4_LABELS, 'visibility', showDamLabels ? 'visible' : 'none');
         }
     }
 
     /*********************************************************************
-     * 6. HIT-TESTING (MARKERS, RESERVOIRS, STREAMS & BASINS)
+     * 6. HIT-TESTING (MARKERS, T4 DAMS, WATER BODIES, STREAMS & BASINS)
      *********************************************************************/
     function findNearestPointFeature(point, tolerancePx, layerId, lookupMap) {
         if (!map.getLayer(layerId)) return null;
@@ -1443,28 +1803,115 @@
         return candidates[0];
     }
 
-    function findReservoirAtPoint(point) {
-        if (!state.visible || !state.resVisible || !state.resInitialized || !map.getLayer(LYR_RES_FILL)) {
+    function findNearestT4Dam(point, tolerancePx) {
+        if (
+            !state.visible || !state.damVisible || !state.damT4Initialized ||
+            map.getZoom() < state.damT4MinZoom || !map.getLayer(LYR_DAM_T4)
+        ) {
             return null;
         }
-        const hits = map.queryRenderedFeatures(point, { layers: [LYR_RES_FILL] });
+        const bbox = [
+            [point.x - tolerancePx, point.y - tolerancePx],
+            [point.x + tolerancePx, point.y + tolerancePx]
+        ];
+        const hits = map.queryRenderedFeatures(bbox, { layers: [LYR_DAM_T4] });
         if (!hits.length) return null;
 
-        // If overlapping polygons occur, prefer one linked to a curated dam, then largest area
+        const seen = new Set();
+        const ranked = [];
+        for (const f of hits) {
+            const rec = parseT4DamFeature(f);
+            if (!rec || seen.has(rec.gdw_id)) continue;
+            seen.add(rec.gdw_id);
+            const proj = map.project([rec.lon, rec.lat]);
+            const dist = Math.hypot(point.x - proj.x, point.y - proj.y);
+            ranked.push({ rec, dist, hasName: cleanGdwStrProp(f.properties?.n) ? 1 : 0, cap: rec.cap_mcm || 0 });
+        }
+        if (!ranked.length) return null;
+
+        ranked.sort((a, b) => {
+            if (Math.abs(a.dist - b.dist) <= 3) {
+                if (a.hasName !== b.hasName) return b.hasName - a.hasName;
+                return b.cap - a.cap;
+            }
+            return a.dist - b.dist;
+        });
+        return ranked[0].rec;
+    }
+
+    function findT4DamByGdwId(gdwId) {
+        if (
+            !state.damT4Initialized || !gdwId ||
+            map.getZoom() < state.damT4MinZoom || !map.getSource(SRC_DAM_T4)
+        ) {
+            return null;
+        }
+        const feats = map.querySourceFeatures(SRC_DAM_T4, {
+            sourceLayer: DAMS_T4_SOURCE_LAYER,
+            filter: ['==', DAM_T4_GDW_ID_EXPR, gdwId]
+        });
+        for (const f of feats) {
+            const rec = parseT4DamFeature(f);
+            if (rec) return rec;
+        }
+        return null;
+    }
+
+    function findWaterBodyAtPoint(point, tolerancePx = 0) {
+        if (!state.visible || !state.waterVisible || !state.waterInitialized || !map.getLayer(LYR_WATER_FILL)) {
+            return null;
+        }
+        let hits = map.queryRenderedFeatures(point, { layers: [LYR_WATER_FILL] });
+        if (!hits.length && tolerancePx > 0) {
+            const bbox = [
+                [point.x - tolerancePx, point.y - tolerancePx],
+                [point.x + tolerancePx, point.y + tolerancePx]
+            ];
+            hits = map.queryRenderedFeatures(bbox, { layers: [LYR_WATER_FILL] });
+        }
+        if (!hits.length) return null;
+
         const parsed = [];
+        const seenKeys = new Set();
         for (const f of hits) {
             const props = f.properties || {};
-            const rawId = getPropCaseInsensitive(props, 'GDW_ID', 'gdw_id');
-            const gdwId = cleanGdwNumProp(rawId, 1);
-            if (gdwId === null) continue;
-            const areaSkm = cleanGdwNumProp(getPropCaseInsensitive(props, 'AREA_SKM', 'area_skm'), 0) || 0;
-            parsed.push({ feat: f, props, gdwId: Math.round(gdwId), areaSkm, hasDam: damByGdwId.has(Math.round(gdwId)) });
+            const typeCode = Number(getPropCaseInsensitive(props, 't', 'T')) === 1 ? 1 : 0;
+            const gdwRaw = getPropCaseInsensitive(props, 'GDW_ID', 'gdw_id');
+            const gdwNum = cleanGdwNumProp(gdwRaw, 1);
+            const gdwId = gdwNum !== null ? Math.round(gdwNum) : null;
+            const name = cleanGdwStrProp(props.n);
+            const areaSkm = cleanGdwNumProp(
+                typeCode === 1
+                    ? (props.a !== undefined ? props.a : getPropCaseInsensitive(props, 'AREA_SKM', 'area_skm'))
+                    : props.a,
+                0
+            );
+
+            const dedupKey = gdwId !== null
+                ? `g:${gdwId}`
+                : (name ? `l:${typeCode}:${name}:${areaSkm ?? ''}` : null);
+            if (dedupKey) {
+                if (seenKeys.has(dedupKey)) continue;
+                seenKeys.add(dedupKey);
+            }
+
+            parsed.push({
+                feat: f,
+                props,
+                typeCode,
+                gdwId,
+                name,
+                areaSkm,
+                hasT1T3Dam: gdwId !== null && damByGdwId.has(gdwId)
+            });
         }
         if (!parsed.length) return null;
 
+        // Priority: T1-T3 dam reservoir > other GDW reservoir > larger natural lake
         parsed.sort((a, b) => {
-            if (a.hasDam !== b.hasDam) return a.hasDam ? -1 : 1;
-            return b.areaSkm - a.areaSkm;
+            if (a.hasT1T3Dam !== b.hasT1T3Dam) return a.hasT1T3Dam ? -1 : 1;
+            if (a.typeCode !== b.typeCode) return b.typeCode - a.typeCode;
+            return (b.areaSkm || 0) - (a.areaSkm || 0);
         });
         return parsed[0];
     }
@@ -1748,12 +2195,14 @@
 
         const {
             min_w, max_w, up, dis, capacity_mw, cap_mcm, area_skm, gdw_id, tier,
-            sourceLabel, l5, l7, l11, isPointFeature, featureKind
+            sourceLabel, l5, l7, l11, isPointFeature, featureKind, hintText
         } = state.lastClicked;
         const hasStream = min_w > 0 && max_w > 0;
 
         let rightTop;
-        if (featureKind === 'reservoir') {
+        if (featureKind === 'lake') {
+            rightTop = area_skm > 0 ? `${Number(area_skm).toLocaleString()} km&sup2;` : 'Natural lake';
+        } else if (featureKind === 'reservoir') {
             if (cap_mcm > 0 && area_skm > 0) {
                 rightTop = `${formatDamStorage(cap_mcm)} · ${Number(area_skm).toLocaleString()} km&sup2;`;
             } else if (cap_mcm > 0) {
@@ -1776,8 +2225,10 @@
         }
 
         let leftBottom;
-        if (featureKind === 'reservoir') {
-            leftBottom = gdw_id ? `GDW ${gdw_id} (no curated dam)` : 'GDW reservoir';
+        if (featureKind === 'lake') {
+            leftBottom = 'Natural lake (HydroLAKES)';
+        } else if (featureKind === 'reservoir') {
+            leftBottom = gdw_id ? `GDW ${gdw_id}` : 'Reservoir (HydroLAKES)';
         } else if (isPointFeature) {
             const modeLabel = state.selectionMode === 'watershed'
                 ? 'Upstream'
@@ -1793,9 +2244,13 @@
             leftBottom = tierParts.length ? tierParts.join(' · ') : 'Stream match';
         }
 
-        const rightBottom = featureKind === 'reservoir'
-            ? 'No linked stream'
-            : (hasStream ? `w: ${min_w.toLocaleString()}–${max_w.toLocaleString()}` : 'No stream match');
+        const rightBottom = hintText
+            ? escapeHtml(hintText)
+            : (featureKind === 'lake'
+                ? 'No dam'
+                : (featureKind === 'reservoir'
+                    ? 'No linked stream'
+                    : (hasStream ? `w: ${min_w.toLocaleString()}–${max_w.toLocaleString()}` : 'No stream match')));
 
         box.classList.remove('hidden');
         box.innerHTML =
@@ -1961,20 +2416,24 @@
         }
     }
 
-    function selectUnmatchedReservoir(resHit, lngLat) {
-        const { props, gdwId } = resHit;
-        const resName = cleanGdwStrProp(getPropCaseInsensitive(props, 'RES_NAME', 'res_name'));
+    function selectUnmatchedReservoir(waterHit, lngLat) {
+        const { props, gdwId, name, areaSkm } = waterHit;
+        const resName = cleanGdwStrProp(getPropCaseInsensitive(props, 'RES_NAME', 'res_name')) || name;
         const damName = cleanGdwStrProp(getPropCaseInsensitive(props, 'DAM_NAME', 'dam_name'));
-        const country = cleanGdwStrProp(getPropCaseInsensitive(props, 'COUNTRY', 'country'));
         const capMcm = cleanGdwNumProp(getPropCaseInsensitive(props, 'CAP_MCM', 'cap_mcm'), 0);
-        const areaSkm = cleanGdwNumProp(getPropCaseInsensitive(props, 'AREA_SKM', 'area_skm'), 0);
         const heightM = cleanGdwNumProp(getPropCaseInsensitive(props, 'DAM_HGT_M', 'dam_hgt_m'), 1, 450);
-        const year = cleanGdwNumProp(getPropCaseInsensitive(props, 'YEAR_DAM', 'year_dam'), 1000, 2035);
-        const displayName = resName || damName || `Unnamed Reservoir (GDW ${gdwId})`;
+        const displayName = resName || damName || (gdwId ? `Unnamed Reservoir (GDW ${gdwId})` : 'Unnamed Reservoir');
+        const needsZoomHint = gdwId !== null && map.getZoom() < state.damT4MinZoom
+            ? `Zoom to z${state.damT4MinZoom}+ for T4 dam/stream`
+            : '';
 
         setSelectedWaterfallMarker(null);
         setSelectedDamMarker(null);
-        setSelectedReservoirGdwId(gdwId);
+        if (gdwId !== null) {
+            setSelectedReservoirGdwId(gdwId);
+        } else {
+            setSelectedLakeHighlight(waterHit);
+        }
 
         state.lastClicked = {
             min_w: 0,
@@ -1994,20 +2453,21 @@
             isPointFeature: true,
             clickedBasinDirectly: false,
             usedL11Fallback: false,
-            basinStatus: ''
+            basinStatus: '',
+            hintText: needsZoomHint
         };
         applySelectionFilters();
 
         if (typeof window.openWikiForDam === 'function') {
             window.openWikiForDam({
-                qid: `GDW_${gdwId}`,
+                qid: gdwId ? `GDW_${gdwId}` : 'RES_UNMATCHED',
                 name: displayName,
-                country,
+                country: '',
                 height_m: heightM,
                 capacity_mw: null,
                 cap_mcm: capMcm,
                 area_skm: areaSkm,
-                year,
+                year: null,
                 gdw_id: gdwId,
                 wikiSlug: '',
                 lon: lngLat.lng,
@@ -2021,6 +2481,47 @@
         }
     }
 
+    function selectNaturalLake(waterHit, lngLat) {
+        const { name, areaSkm } = waterHit;
+        const displayName = name || 'Unnamed Lake';
+
+        setSelectedWaterfallMarker(null);
+        setSelectedDamMarker(null);
+        setSelectedLakeHighlight(waterHit);
+
+        state.lastClicked = {
+            min_w: 0,
+            max_w: 0,
+            up: 0,
+            dis: 0,
+            capacity_mw: 0,
+            cap_mcm: 0,
+            area_skm: areaSkm || 0,
+            gdw_id: null,
+            tier: null,
+            sourceLabel: displayName,
+            l5: null,
+            l7: null,
+            l11: null,
+            featureKind: 'lake',
+            isPointFeature: true,
+            clickedBasinDirectly: false,
+            usedL11Fallback: false,
+            basinStatus: ''
+        };
+        applySelectionFilters();
+
+        if (typeof window.openWikiForLake === 'function') {
+            window.openWikiForLake({
+                name: displayName,
+                isNamed: !!name,
+                area_skm: areaSkm,
+                lon: lngLat.lng,
+                lat: lngLat.lat
+            });
+        }
+    }
+
     /*********************************************************************
      * 8. MAP EVENTS & UI WIRING
      *********************************************************************/
@@ -2030,8 +2531,8 @@
 
         map.on('mousemove', (e) => {
             if (
-                !state.visible || (!state.wfVisible && !state.damVisible && !state.resVisible) ||
-                (!state.wfInitialized && !state.damInitialized && !state.resInitialized) ||
+                !state.visible || (!state.wfVisible && !state.damVisible && !state.waterVisible) ||
+                (!state.wfInitialized && !state.damInitialized && !state.damT4Initialized && !state.waterInitialized) ||
                 (typeof isTempPanActive === 'function' && isTempPanActive()) ||
                 (typeof isOpenDrawActive === 'function' && isOpenDrawActive())
             ) {
@@ -2041,7 +2542,10 @@
                 }
                 return;
             }
-            const hit = !!pickNearestMarkerHit(e.point, 12) || !!findReservoirAtPoint(e.point);
+            const hit =
+                !!pickNearestMarkerHit(e.point, 12) ||
+                !!findNearestT4Dam(e.point, 10) ||
+                !!findWaterBodyAtPoint(e.point, 0);
             if (hit !== state.markerHovering) {
                 state.markerHovering = hit;
                 map.getCanvas().style.cursor = hit ? 'pointer' : '';
@@ -2055,7 +2559,7 @@
             if (typeof isOpenWikiHit === 'function' && isOpenWikiHit(e.point)) return;
             if (e.defaultPrevented || e.originalEvent?._skipMapInspect) return;
 
-            // 1. Waterfall & dam markers take highest priority
+            // 1. Waterfall & T1-T3 dam markers take highest priority
             const markerHit = pickNearestMarkerHit(e.point, MARKER_CLICK_TOLERANCE_PX);
             if (markerHit) {
                 if (markerHit.kind === 'waterfall') {
@@ -2066,17 +2570,39 @@
                 return;
             }
 
-            // 2. Reservoir polygon linked to a curated dam highlights that dam & traces its stream network
-            const resHit = findReservoirAtPoint(e.point);
-            if (resHit && resHit.hasDam) {
-                const matchedDam = damByGdwId.get(resHit.gdwId);
-                if (matchedDam) {
-                    selectDam(matchedDam, map.project([matchedDam.lon, matchedDam.lat]));
-                    return;
-                }
+            // 2. T4 dam markers (visible at z8+) take priority over water polygons & streams
+            const t4Hit = findNearestT4Dam(e.point, T4_DAM_CLICK_TOLERANCE_PX);
+            if (t4Hit) {
+                selectDam(t4Hit, map.project([t4Hit.lon, t4Hit.lat]));
+                return;
             }
 
-            // 3. Direct stream & basin click (full Up / Down / Both + nested L5/L7/L11)
+            // 3. Water bodies (lakes & reservoirs) take priority over overlapping streams
+            const waterHit = findWaterBodyAtPoint(e.point, WATER_CLICK_TOLERANCE_PX);
+            if (waterHit) {
+                if (waterHit.typeCode === 1) {
+                    if (waterHit.hasT1T3Dam && waterHit.gdwId !== null) {
+                        const matchedDam = damByGdwId.get(waterHit.gdwId);
+                        if (matchedDam) {
+                            selectDam(matchedDam, map.project([matchedDam.lon, matchedDam.lat]));
+                            return;
+                        }
+                    }
+                    if (waterHit.gdwId !== null) {
+                        const t4Dam = findT4DamByGdwId(waterHit.gdwId);
+                        if (t4Dam) {
+                            selectDam(t4Dam, map.project([t4Dam.lon, t4Dam.lat]));
+                            return;
+                        }
+                    }
+                    selectUnmatchedReservoir(waterHit, e.lngLat);
+                    return;
+                }
+                selectNaturalLake(waterHit, e.lngLat);
+                return;
+            }
+
+            // 4. Direct stream & basin click (full Up / Down / Both + nested L5/L7/L11)
             const streamHit = findNearestStream(e.point, CLICK_TOLERANCE_PX);
             if (streamHit) {
                 setSelectedWaterfallMarker(null);
@@ -2116,12 +2642,6 @@
                     basinStatus: ''
                 };
                 applySelectionFilters();
-                return;
-            }
-
-            // 4. Unmatched reservoir polygon (outside the curated dams list) -> highlight & show GDW stats
-            if (resHit) {
-                selectUnmatchedReservoir(resHit, e.lngLat);
                 return;
             }
 
@@ -2240,7 +2760,7 @@
         document.getElementById('ws-dam-labels')?.addEventListener('change', syncLayerVisibilities);
 
         document.getElementById('ws-toggle-reservoirs')?.addEventListener('change', (e) => {
-            setReservoirsEnabled(e.target.checked);
+            setWaterBodiesEnabled(e.target.checked);
         });
 
         document.getElementById('ws-btn-clear')?.addEventListener('click', () => {
@@ -2309,13 +2829,14 @@
                 } else {
                     state.damVisible = !!(damChk && damChk.checked);
                     if (state.damInitialized) applyDamZoomFilter(true);
+                    if (state.damVisible && !state.damT4Initialized) ensureDamT4Layers();
                 }
 
-                const resChk = document.getElementById('ws-toggle-reservoirs');
-                if (resChk && resChk.checked) {
-                    setReservoirsEnabled(true);
+                const waterChk = document.getElementById('ws-toggle-reservoirs');
+                if (waterChk && waterChk.checked) {
+                    setWaterBodiesEnabled(true);
                 } else {
-                    state.resVisible = !!(resChk && resChk.checked);
+                    state.waterVisible = !!(waterChk && waterChk.checked);
                 }
             }
             syncWaterfallControlsUI();

@@ -19,7 +19,7 @@ except ImportError:
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 NC_CACHE_DIR = os.path.join(BASE_DIR, "oscar_nc_cache")
-OUT_JS_FILE = os.path.join(BASE_DIR, "openoceancurrents_data.js")
+OUT_JS_FILE = os.path.join(BASE_DIR, "oceancurrents_data.js")
 NETRC_PATH = os.path.expanduser("~/.netrc")
 NASA_HOST = "urs.earthdata.nasa.gov"
 NASA_EARTHDATA_URL = "https://urs.earthdata.nasa.gov"
@@ -685,7 +685,7 @@ class OscarBuilderApp(tk.Tk):
             "NASA Earthdata (urs.earthdata.nasa.gov) is NASA's free user-authentication portal "
             "for downloading Earth observation datasets from NASA archives (including PO.DAAC). "
             "This tool downloads OSCAR v2.0 (Ocean Surface Current Analyses Real-time) NetCDF "
-            "velocity grids and traces simplified global current streamlines into openoceancurrents_data.js. "
+            "velocity grids and traces simplified global current streamlines into oceancurrents_data.js. "
             "Cached NetCDF files in oscar_nc_cache/ can be reprocessed offline without logging in."
         )
         ttk.Label(info_frame, text=desc, justify="left", wraplength=690).pack(anchor="w")
@@ -839,7 +839,7 @@ class OscarBuilderApp(tk.Tk):
         act_row = ttk.Frame(self.setup_container)
         act_row.pack(fill="x")
 
-        self.run_btn = ttk.Button(act_row, text="Build openoceancurrents_data.js", command=self.start_build)
+        self.run_btn = ttk.Button(act_row, text="Build oceancurrents_data.js", command=self.start_build)
         self.run_btn.pack(side="left")
 
         # ===================================================================
@@ -852,7 +852,7 @@ class OscarBuilderApp(tk.Tk):
 
         self.log_status_lbl = ttk.Label(
             log_top,
-            text="Building openoceancurrents_data.js...",
+            text="Building oceancurrents_data.js...",
             font=("TkDefaultFont", 10, "bold"),
         )
         self.log_status_lbl.pack(side="left")
@@ -1086,7 +1086,7 @@ class OscarBuilderApp(tk.Tk):
         self.run_btn.configure(state="disabled")
         self.max_currents_spin.configure(state="disabled")
         self.back_btn.configure(state="disabled")
-        self.log_status_lbl.configure(text="Building openoceancurrents_data.js...")
+        self.log_status_lbl.configure(text="Building oceancurrents_data.js...")
         self.clear_log()
         self.show_log_view()
         self.progress.start(12)

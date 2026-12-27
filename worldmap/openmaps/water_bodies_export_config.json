@@ -1,0 +1,14 @@
+{
+  "build_pmtiles": true,
+  "coord_precision": 4,
+  "dams_js_path": "/home/billx/WORK/VIBE Start/webdev/worldmap/openmaps/dams_data.js",
+  "dedup_lakes": true,
+  "gdw_res_path": "/home/billx/WORK/VIBE Start/GIS/DATA/Water/WorldLakes/GDW_reservoirs.gpkg",
+  "hydrolakes_path": "/home/billx/WORK/VIBE Start/GIS/DATA/Water/WorldLakes/HydroLakes.gpkg",
+  "keep_unmatched_res_type2": true,
+  "max_zoom": 9,
+  "min_lake_km2": 2.0,
+  "min_lake_north_km2": 4.0,
+  "output_dir": "/home/billx/streams_export",
+  "simplify": 0.0
+}

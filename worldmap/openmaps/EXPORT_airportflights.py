@@ -17,9 +17,9 @@ REPO_WEB_URL = 'https://github.com/jpatokal/openflights/tree/master/data'
 OURAIRPORTS_URL = 'https://davidmegginson.github.io/ourairports-data/airports.csv'
 OURAIRPORTS_COUNTRIES_URL = 'https://davidmegginson.github.io/ourairports-data/countries.csv'
 
-OUT_FILE = os.path.join(SCRIPT_DIR, 'openflights_data.js')
-EXTRA_OUT_FILE = os.path.join(SCRIPT_DIR, 'openflights_minordata.js')
-WIKI_CACHE_FILE = os.path.join(SCRIPT_DIR, 'airport_wiki_cache.json')
+OUT_FILE = os.path.join(SCRIPT_DIR, 'airportflights_data.js')
+EXTRA_OUT_FILE = os.path.join(SCRIPT_DIR, 'airportflights_minordata.js')
+WIKI_CACHE_FILE = os.path.join(SCRIPT_DIR, 'airports_wiki_cache.json')
 
 EXTRA_AIRPORT_FIELDS = ['lon', 'lat', 'name', 'city', 'country', 'type', 'iata', 'icao', 'wiki_slug']
 
@@ -312,7 +312,7 @@ def build_extra_wiki_airports(
 
     log_fn(
         f'Extra Wikipedia airports: {len(extra_airports):,} kept '
-        f'(skipped {skipped_in_openflights:,} already in openflights_data.js, '
+        f'(skipped {skipped_in_openflights:,} already in airportflights_data.js, '
         f'{skipped_by_type:,} excluded by type, {skipped_invalid:,} invalid).'
     )
     if type_counts:
@@ -532,7 +532,7 @@ def build_openflights_data(
     log_fn(f'Wikipedia links: {wiki_linked:,} / {total_active:,} ({manual_count:,} manual overrides)')
     log_fn(f'Unique corridors: {len(routes_list):,} (from {raw_valid_routes:,} route rows)')
 
-    # Build optional extra Wikipedia airports JS (not present in openflights_data.js)
+    # Build optional extra Wikipedia airports JS (not present in airportflights_data.js)
     extra_count = None
     extra_size_kb = None
     if build_extra_js and oa_rows:
@@ -753,12 +753,12 @@ class OpenFlightsBuilderApp(tk.Tk):
         src_frame.pack(fill='x', pady=(0, 8))
 
         src_desc = (
-            'Builds openflights_data.js (IATA: [lon, lat, name, city, country, dest_count, wiki_slug]) '
-            'and caches Wikipedia slugs in airport_wiki_cache.json so manual edits survive rebuilds:\n'
+            'Builds airportflights_data.js (IATA: [lon, lat, name, city, country, dest_count, wiki_slug]) '
+            'and caches Wikipedia slugs in airports_wiki_cache.json so manual edits survive rebuilds:\n'
             '  • Base Network — OpenFlights airports.dat & routes.dat (active IATA airports + undirected corridors).\n'
             '  • Wikipedia Links — Exact IATA/ICAO join against public-domain OurAirports airports.csv.\n'
             '  • Extra Wikipedia Airports — Optional wiki_airports_data.js (window.WIKI_AIRPORTS_DATA) containing '
-            'OurAirports entries with English Wikipedia links not already present in openflights_data.js.'
+            'OurAirports entries with English Wikipedia links not already present in airportflights_data.js.'
         )
         ttk.Label(src_frame, text=src_desc, justify='left', wraplength=920).pack(anchor='w')
 
@@ -819,7 +819,7 @@ class OpenFlightsBuilderApp(tk.Tk):
 
         self.file_status_lbl = ttk.Label(
             stats_frame,
-            text='Checking for existing openflights_data.js...',
+            text='Checking for existing airportflights_data.js...',
             font=('TkDefaultFont', 9, 'bold'),
         )
         self.file_status_lbl.pack(anchor='w')
@@ -1019,7 +1019,7 @@ class OpenFlightsBuilderApp(tk.Tk):
             self.reexport_btn.configure(state='normal')
         else:
             self.file_status_lbl.configure(
-                text='Status: openflights_data.js has not been built yet.',
+                text='Status: airportflights_data.js has not been built yet.',
                 foreground='#b45309',
             )
             self.metrics_lbl.configure(
@@ -1212,7 +1212,7 @@ class OpenFlightsBuilderApp(tk.Tk):
         self._refresh_table()
         messagebox.showinfo(
             'Export Complete',
-            f'Re-exported openflights_data.js ({size_kb:,.1f} KB) using {os.path.basename(WIKI_CACHE_FILE)}.',
+            f'Re-exported airportflights_data.js ({size_kb:,.1f} KB) using {os.path.basename(WIKI_CACHE_FILE)}.',
             parent=self,
         )
 
