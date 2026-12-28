@@ -44,94 +44,55 @@
         .container {
             max-width: 1120px;
             margin: 0 auto;
-            padding: 24px 20px 64px;
+            padding: 20px 20px 64px;
         }
 
         header {
             display: flex;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 16px;
-            padding-bottom: 20px;
+            flex-direction: column;
+            gap: 10px;
+            padding-bottom: 16px;
             border-bottom: 1px solid var(--border);
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
 
-        .title-block h1 {
-            margin: 0 0 6px;
-            font-size: 1.65rem;
+        /* Row 1: Title + Search Bar + Back Button */
+        .header-row-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+        }
+
+        .header-row-top h1 {
+            margin: 0;
+            font-size: 1.6rem;
             font-weight: 700;
             letter-spacing: -0.02em;
             color: var(--text);
+            white-space: nowrap;
         }
 
-        .title-block p {
-            margin: 0;
-            font-size: 0.92rem;
-            color: var(--text-muted);
-            max-width: 720px;
-        }
-
-        .crs-banner {
-            display: inline-block;
-            margin-top: 8px;
-            padding: 3px 9px;
-            border-radius: 6px;
-            background: var(--surface-alt);
-            border: 1px solid var(--border-strong);
-            font-size: 0.78rem;
-            font-weight: 600;
-            color: var(--text);
-        }
-
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .btn-back {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 14px;
-            border-radius: var(--radius-sm);
-            background: var(--surface);
-            border: 1px solid var(--border-strong);
-            color: var(--text);
-            text-decoration: none;
-            font-size: 0.85rem;
-            font-weight: 600;
-            box-shadow: var(--shadow);
-            transition: background 0.15s, border-color 0.15s;
-        }
-
-        .btn-back:hover {
-            background: var(--surface-alt);
-            border-color: var(--accent);
-            color: var(--accent-hover);
-        }
-
-        /* Search Bar */
-        .toolbar {
+        .header-top-right {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 12px;
-            margin-bottom: 14px;
+            gap: 10px;
+            flex: 1 1 280px;
+            justify-content: flex-end;
         }
 
         .search-wrap {
             position: relative;
-            flex: 1 1 280px;
-            max-width: 460px;
+            flex: 1 1 260px;
+            max-width: 440px;
         }
 
         .search-input {
             width: 100%;
-            padding: 9px 12px;
-            font-size: 0.88rem;
+            padding: 8px 12px;
+            font-size: 0.86rem;
             border: 1px solid var(--border-strong);
             border-radius: var(--radius-sm);
             background: var(--surface);
@@ -145,37 +106,92 @@
             box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
         }
 
-        /* Navigation & Filter Box */
+        /* Row 2: Technical Documentation description + right-justified CRS banner */
+        .header-row-sub {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .header-row-sub p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            flex: 1 1 380px;
+        }
+
+        .crs-banner {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 6px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border-strong);
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text);
+            white-space: nowrap;
+            margin-left: auto;
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.84rem;
+            font-weight: 600;
+            box-shadow: var(--shadow);
+            transition: background 0.15s, border-color 0.15s;
+            white-space: nowrap;
+        }
+
+        .btn-back:hover {
+            background: var(--surface-alt);
+            border-color: var(--accent);
+            color: var(--accent-hover);
+        }
+
+        /* Navigation & Filter Box (compact vertical spacing between the 4 category rows) */
         .toc-nav-box {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 4px;
             margin-bottom: 24px;
-            padding: 12px 14px;
+            padding: 8px 12px;
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius);
             box-shadow: var(--shadow);
-            font-size: 0.8rem;
+            font-size: 0.78rem;
         }
 
         .nav-row {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
+            padding: 2px 0;
         }
 
         .pill {
-            padding: 6px 12px;
+            padding: 4px 10px;
             border-radius: 999px;
             border: 1px solid var(--border-strong);
             background: var(--surface);
             color: var(--text-muted);
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.15s;
+            min-width: 108px;
+            text-align: center;
         }
 
         .pill:hover {
@@ -192,10 +208,11 @@
         .jump-link {
             color: var(--accent-hover);
             text-decoration: none;
-            padding: 3px 8px;
+            padding: 2px 7px;
             border-radius: 6px;
             background: var(--accent-soft);
             font-weight: 600;
+            font-size: 0.75rem;
             cursor: pointer;
         }
 
@@ -207,6 +224,7 @@
             height: 1px;
             background: var(--border);
             width: 100%;
+            margin: 1px 0;
         }
 
         /* Category sections */
@@ -261,8 +279,32 @@
             margin-bottom: 10px;
         }
 
+        .layer-title-group {
+            flex: 1 1 320px;
+        }
+
+        .layer-title-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 4px;
+        }
+
+        .layer-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            color: var(--accent-hover);
+            flex-shrink: 0;
+        }
+
         .layer-title-group h3 {
-            margin: 0 0 4px;
+            margin: 0;
             font-size: 1.08rem;
             font-weight: 700;
             color: var(--text);
@@ -292,6 +334,7 @@
         }
 
         .badge-format { background: var(--accent-soft); color: var(--accent-hover); }
+        .badge-type { background: var(--slate-soft); color: var(--slate-text); }
         .badge-status-active { background: var(--emerald-soft); color: var(--emerald-text); }
         .badge-status-stub { background: var(--amber-soft); color: var(--amber-text); }
 
@@ -494,30 +537,33 @@
 <body>
     <div class="container">
         <header>
-            <div class="title-block">
+            <div class="header-row-top">
                 <h1>Map Layer Metadata</h1>
-                <p>Technical documentation for base layers, dams, hydrography (lakes &amp; reservoirs), waterfalls, airports, and satellites used in the interactive web map.</p>
-                <div class="crs-banner">CRS / Projection (All Layers): Web Mercator (EPSG:3857)</div>
+                <div class="header-top-right">
+                    <div class="search-wrap">
+                        <input
+                            type="search"
+                            id="meta-search"
+                            class="search-input"
+                            placeholder="Filter layers, fields, or scripts (e.g., GDW_ID, HydroBASINS, HydroRIVERS, min_w)..."
+                            aria-label="Filter layers"
+                        />
+                    </div>
+                    <a href="index.html" class="btn-back">&larr; Back to Map</a>
+                </div>
             </div>
-            <div class="header-actions">
-                <a href="index.html" class="btn-back">&larr; Back to Map</a>
+            <div class="header-row-sub">
+                <p>Technical documentation for base layers, enhancements, hydrography (streams, basins, dams, lakes &amp; reservoirs, waterfalls), and additional overlays used in the interactive web map.</p>
+                <div class="crs-banner">CRS / Projection (All Layers): Web Mercator (EPSG:3857)</div>
             </div>
         </header>
 
-        <div class="toolbar">
-            <div class="search-wrap">
-                <input
-                    type="search"
-                    id="meta-search"
-                    class="search-input"
-                    placeholder="Filter layers, fields, or scripts (e.g., GDW_ID, HydroLAKES, CelesTrak, IATA)..."
-                    aria-label="Filter layers"
-                />
-            </div>
-        </div>
-
         <nav class="toc-nav-box" aria-label="Layer filters and quick navigation">
-            <div class="nav-row" id="nav-row-primary"></div>
+            <div class="nav-row" id="nav-row-base"></div>
+            <div class="row-divider"></div>
+            <div class="nav-row" id="nav-row-enhancements"></div>
+            <div class="row-divider"></div>
+            <div class="nav-row" id="nav-row-hydrography"></div>
             <div class="row-divider"></div>
             <div class="nav-row" id="nav-row-overlays"></div>
         </nav>
@@ -530,7 +576,7 @@
 
         <div class="template-note">
             <strong>Adding a new layer</strong>
-            Add a new object to the <code>LAYER_METADATA</code> array inside the <code>&lt;script&gt;</code> tag of this file. The search bar, category filters, jump links, and collapsible field tables update automatically.
+            Add a new object to the <code>LAYER_METADATA</code> array inside the <code>&lt;script&gt;</code> tag of this file (supported <code>layerType</code> icons: <code>point</code>, <code>line</code>, <code>network</code>, <code>polygon</code>, <code>image</code>, <code>labels</code>, <code>symbols</code>). The search bar, category filters, jump links, and collapsible field tables update automatically.
         </div>
 
         <footer>
@@ -541,8 +587,43 @@
 
     <script>
         /* =====================================================================
+         * LAYER TYPE ICONS (Inline SVGs — zero external dependencies)
+         * Supported layerType keys: point, line, network, polygon, image, labels, symbols
+         * ===================================================================== */
+        const LAYER_TYPE_ICONS = {
+            point: {
+                label: 'Point',
+                svg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.25"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/></svg>'
+            },
+            line: {
+                label: 'Line',
+                svg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 C 8 6, 16 18, 20 6"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="6" r="1.5" fill="currentColor"/></svg>'
+            },
+            network: {
+                label: 'Network',
+                svg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2" fill="currentColor" fill-opacity="0.25"/><circle cx="18" cy="6" r="2.2" fill="currentColor" fill-opacity="0.25"/><circle cx="18" cy="18" r="2.2" fill="currentColor" fill-opacity="0.25"/><path d="M8 11 L16 7M8 13 L16 17M18 8.2 V15.8"/></svg>'
+            },
+            polygon: {
+                label: 'Polygon',
+                svg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="5,8 12,4 20,9 17,19 7,18"/></svg>'
+            },
+            image: {
+                label: 'Image',
+                svg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 20"/></svg>'
+            },
+            labels: {
+                label: 'Labels',
+                svg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>'
+            },
+            symbols: {
+                label: 'Symbols',
+                svg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12,3 14.8,9 21,9.7 16.4,14 17.7,20.2 12,17 6.3,20.2 7.6,14 3,9.7 9.2,9"/></svg>'
+            }
+        };
+
+        /* =====================================================================
          * LAYER METADATA REGISTRY
-         * Categories: 'Base Layers', 'Overlays'
+         * Categories: 'Base Layers', 'Enhancements', 'Hydrography', 'Overlays'
          * All layers share CRS / Projection: Web Mercator (EPSG:3857) (shown in header)
          * ===================================================================== */
         const LAYER_METADATA = [
@@ -552,61 +633,78 @@
             {
                 id: 'base-shade-relief',
                 category: 'Base Layers',
+                layerType: 'image',
                 title: 'Shade Relief',
                 status: 'Active',
                 format: 'Raster / DEM Tiles',
-                summary: 'Shaded relief base map layer providing terrain elevation context beneath vector overlays.',
+                summary: 'Live client-side shaded relief base map powered by AWS Open Data Terrarium DEM tiles (256 px, Z0–Z15) with split land/ocean colormaps, saturation/brightness tuning, P2–P98 stretch, lowland boost, and flood/sea-level masking.',
                 meta: {
                     'Layer Type': 'Base Layer',
-                    'Default Role': 'Terrain / elevation visualization',
-                    'Source': 'Add source / attribution details here'
+                    'Source': 'AWS Terrain Tiles (Mapzen / AWS Open Data, Terrarium encoding)',
+                    'Endpoint': 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+                    'Fallback Source': 'Esri World Shaded Relief (https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}, maxzoom 13)',
+                    'Zoom Range': 'Z0 – Z15 (256 px PNG)',
+                    'Elevation Domain': '-11,000 m to 7,630 m (0.1 m decimeter LUT bins)',
+                    'Tile Protocols': 'demlut:// (colored DEM) • demmask:// (ocean/flood hillshade mask)',
+                    'Colormaps': 'Land: QGIS, Adaptive Terrain, Relief Contrast, Hypsometric, Viridis, Grayscale • Sea: Bathymetry Blues, GEBCO Teal-Blue, Abyssal Slate, QGIS 450m Purple, Flat Black/Blue'
                 },
                 notes: [
-                    'Add DEM tile URL, vertical exaggeration, hillshade parameters, and palette thresholds as needed.'
+                    'Rendered client-side in openbase.js with a 300-tile LRU cache and live cursor elevation lookup.',
+                    'When Color Elevation is turned off, displays the plain Esri Shaded Relief basemap and pauses live Terrarium hillshading to avoid double-shading.',
+                    'Flood / Sea Level slider masks elevations from -415 m to 2,000 m.'
                 ]
             },
             {
                 id: 'base-osm',
                 category: 'Base Layers',
                 title: 'OpenStreetMap',
+                layerType: 'image',
                 status: 'Active',
-                format: 'Raster / Vector Tiles',
-                summary: 'General-purpose reference base map displaying roads, cities, boundaries, and labels from OpenStreetMap.',
+                format: 'Raster Tiles',
+                summary: 'General-purpose reference base map displaying roads, cities, boundaries, and labels from OpenStreetMap, with Esri World Topo as an alternative source.',
                 meta: {
                     'Layer Type': 'Base Layer',
-                    'Attribution': '© OpenStreetMap contributors',
-                    'Source': 'https://www.openstreetmap.org/'
+                    'Tile Endpoint': 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    'Alternative Source': 'Esri World Topo Map (https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x})',
+                    'Max Zoom': 'Z19 (256 px)',
+                    'Attribution': '© OpenStreetMap contributors'
                 },
                 notes: [
-                    'Add specific tile server URL or style template if customized.'
+                    'In map_app.js, toggling OpenStreetMap off falls back to Esri World Topo Map.'
                 ]
             },
             {
                 id: 'base-imagery',
                 category: 'Base Layers',
                 title: 'Imagery',
+                layerType: 'image',
                 status: 'Active',
                 format: 'Raster Satellite Imagery',
-                summary: 'Aerial and satellite imagery base map for visual inspection of reservoirs, dams, rivers, and landforms.',
+                summary: 'Global aerial and satellite imagery base map from Esri World Imagery, paired with USGS Imagery Topo within U.S. bounds.',
                 meta: {
                     'Layer Type': 'Base Layer',
-                    'Source': 'Add imagery provider / attribution details here'
+                    'Tile Endpoint': 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                    'U.S. Hybrid Overlay': 'USGS Imagery Topo (https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}, maxzoom 16)',
+                    'Max Zoom': 'Z19 (256 px)',
+                    'Attribution': 'Tiles © Esri, Maxar'
                 },
                 notes: [
-                    'Useful for verifying dam crest locations, spillways, and lake shorelines.'
+                    'Automatically pairs with Esri World Transportation and World Boundaries and Places reference overlays in the Imagery + Topo hybrid preset.'
                 ]
             },
             {
                 id: 'base-dark-carto',
                 category: 'Base Layers',
                 title: 'Dark Carto',
+                layerType: 'image',
                 status: 'Active',
-                format: 'Raster / Vector Tiles',
+                format: 'Raster Tiles',
                 summary: 'Low-contrast dark base map designed to make bright stream networks, watersheds, and point overlays stand out.',
                 meta: {
                     'Layer Type': 'Base Layer',
-                    'Attribution': '© CARTO, © OpenStreetMap contributors',
-                    'Source': 'https://carto.com/basemaps/'
+                    'Tile Endpoint': 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                    'Max Zoom': 'Z16 (256 px)',
+                    'Attribution': 'Tiles © Esri — Esri, DeLorme, NAVTEQ'
                 },
                 notes: [
                     'Recommended when highlighting upstream/downstream watershed traces.'
@@ -614,11 +712,237 @@
             },
 
             // -----------------------------------------------------------------
-            // OVERLAYS
+            // ENHANCEMENTS
             // -----------------------------------------------------------------
             {
-                id: 'dams-merged',
-                category: 'Overlays',
+                id: 'enh-hillshade',
+                category: 'Enhancements',
+                layerType: 'image',
+                title: 'Hillshade Enhancement',
+                status: 'Active',
+                format: 'Raster DEM Tiles (Terrarium)',
+                summary: 'Live 4-light AWS Terrarium relief shading applied across any basemap with adjustable strength and optional ocean shade cutoff below 0 m.',
+                meta: {
+                    'Layer Type': 'Enhancement Layer',
+                    'Default State': 'ON (100% strength on Shaded Relief, 50% on other basemaps; 4-light multidirectional)',
+                    'Zoom Range': 'Z0 – Z15',
+                    'Source': 'AWS Terrain Tiles (Terrarium encoding)',
+                    'Endpoint': 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+                },
+                notes: [
+                    'Ocean shade toggle hides hillshading below 0 m (or at/below Flood Level when enabled) on Shaded Relief + Color Elevation.',
+                    'Uses MapLibre 5.5+ multidirectional hillshade with 4 illumination azimuths (270°, 315°, 0°, 45°) at 30° altitude.'
+                ]
+            },
+            {
+                id: 'enh-highway-boundaries',
+                category: 'Enhancements',
+                layerType: 'labels',
+                title: 'Highway & Place Boundary',
+                status: 'Active',
+                format: 'Raster Tiles',
+                summary: 'Global administrative boundaries, cities, place labels, and major highway reference overlay from Esri World Reference services.',
+                meta: {
+                    'Layer Type': 'Enhancement Layer',
+                    'Transportation Endpoint': 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+                    'Boundaries Endpoint': 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                    'Max Zoom': 'Z19 (256 px)',
+                    'Coverage': 'Global',
+                    'Default State': 'OFF (toggleable from Overlays tab)'
+                },
+                notes: [
+                    'Renders above basemaps and hydrography fills to provide geographic orientation.'
+                ]
+            },
+            {
+                id: 'enh-usgs-hydro-nhd',
+                category: 'Enhancements',
+                layerType: 'network',
+                title: 'USGS Hydrography NHS',
+                status: 'Active',
+                format: 'Raster Tiles',
+                summary: 'U.S. and border-area hydrography layer displaying rivers, streams, lakes, and watersheds from the USGS National Hydrography Dataset (NHD), with Esri World Topo Map available as an alternative source.',
+                meta: {
+                    'Layer Type': 'Enhancement Layer',
+                    'Hydro Endpoint': 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSHydroCached/MapServer/tile/{z}/{y}/{x}',
+                    'USGSTopo Endpoint': 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
+                    'Alternative Source': 'Esri World Topo Map (https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x})',
+                    'Max Zoom': 'Z16 (USGS endpoints, 256 px)',
+                    'Coverage': 'United States & border watersheds (bounds: [-179.9, 17.5, -64.5, 71.6])',
+                    'Attribution': 'USGS The National Map / National Hydrography Dataset'
+                },
+                notes: [
+                    'Also available as the "US Hydro only (USGS NHD)" toggle inside Global Streams & Watersheds, with an Override option that hides Dams and Lakes & Reservoirs labels within U.S. bounds.'
+                ]
+            },
+            {
+                id: 'enh-clouds',
+                category: 'Enhancements',
+                layerType: 'image',
+                title: 'Global Cloud Cover',
+                status: 'Active',
+                format: 'Live Raster Image (Reprojected)',
+                summary: 'Live global cloud overlay for 3D Globe and 2D Mercator that reprojects Equirectangular cloud textures into transparent Web Mercator raster tiles via maplibregl.addProtocol.',
+                meta: {
+                    'Layer Type': 'Enhancement Layer',
+                    'Controller Script': 'openclouds.js',
+                    'Live Source URL': 'https://clouds.matteason.co.uk/images/4096x2048/clouds.jpg',
+                    'Input Projection': 'Equirectangular (4096 × 2048 JPG)',
+                    'Output Rendering': 'Transparent Web Mercator raster tiles (maplibregl.addProtocol)',
+                    'Default State': 'OFF (adjustable opacity, default 50%)'
+                },
+                notes: [
+                    'Supports both 3D Globe and 2D Mercator views with on-demand refresh and live UTC date badge.'
+                ]
+            },
+
+            // -----------------------------------------------------------------
+            // HYDROGRAPHY
+            // -----------------------------------------------------------------
+            {
+                id: 'hydro-stream-network',
+                category: 'Hydrography',
+                layerType: 'network',
+                title: 'Stream Network (HydroRIVERS)',
+                status: 'Active',
+                format: '11 PMTiles Archives',
+                summary: 'Global smoothed vector river network built from HydroRIVERS / World Rivers through a PyQGIS pipeline: removing short 2-point artifacts, computing Euler-tour watershed bounds, and exporting tiered PMTiles.',
+                tiers: [
+                    {
+                        id: 'pmtiles-export',
+                        label: 'PMTiles Export (Step 5)',
+                        format: 'streams_*.pmtiles',
+                        summary: 'Final smoothed river network split into 2 global tiers (t1, t2) and 9 regional archives (t3–t5) for fast MapLibre rendering.',
+                        meta: {
+                            'Output Files': 'streams_t1.pmtiles, streams_t2.pmtiles, streams_t3t4t5_{af,eu,si,as,au,sa,na,ar,gr}.pmtiles',
+                            'Source Layer': 'streams',
+                            'Generator Script': 'Step5 Streams - Export Lines to Geojson (final pmtiles).py + tippecanoe',
+                            'Coordinate Precision': '5 decimal places (~1.1 m)',
+                            'Smoothing': 'Zigzag dampening (300 m tol) • Chaikin spline (1000 m step, locked ends) • Angle gen (5.0°)',
+                            'Regional Codes': '1=af, 2=eu, 3=si, 4=as, 5=au, 6=sa, 7=na, 8=ar, 9=gr'
+                        },
+                        attributes: [
+                            { name: 'min_w', type: 'Integer', description: 'Euler-tour entry index (Min_Watershed) for upstream/downstream queries.' },
+                            { name: 'max_w', type: 'Integer', description: 'Euler-tour exit index (Max_Watershed) bounding the entire upstream subtree.' },
+                            { name: 'up', type: 'Integer', description: 'Ceiling of upstream contributing area in km² (UPLAND_SKM).' },
+                            { name: 'b', type: 'Integer (optional)', description: 'Optional basin identifier (omitted when BASIN_FIELD is None).' }
+                        ],
+                        rules: [
+                            { rule: 'streams_t1.pmtiles (Global T1)', detail: 'UPLAND_SKM >= 110,000 • tippecanoe: -Z0 -z6 -P -l streams -b 2 -M 700000 --drop-densest-as-needed' },
+                            { rule: 'streams_t2.pmtiles (Global T2)', detail: '9,000 <= UPLAND_SKM < 110,000 • tippecanoe: -Z3 -z8 -P -l streams -b 2 -M 700000 --drop-densest-as-needed' },
+                            { rule: 'streams_t3t4t5_{reg}.pmtiles', detail: 'UPLAND_SKM < 9,000 split by HYRIV_ID/REACH_ID prefix (1–9) • minzoom: z6 (>=1,000 km²), z8 (>=100 km²), z10 (<100 km²) • tippecanoe: -Z6 -z10 -P -l streams -b 0 --drop-densest-as-needed' },
+                            { rule: 'Smoothing Purpose', detail: 'ANGLE_GEN_DEG = 5.0° preserves curves while keeping regional Africa archive under GitHub\'s 100 MB limit.' }
+                        ],
+                        notes: [
+                            'Upstream query: min_w >= selected.min_w AND min_w <= selected.max_w.',
+                            'Downstream query: min_w <= selected.min_w AND max_w >= selected.max_w.'
+                        ]
+                    },
+                    {
+                        id: 'pipeline-steps',
+                        label: 'PyQGIS Prep Pipeline (Steps 2–4)',
+                        format: 'Steps 2–4 (.py)',
+                        summary: 'Optional NULL gap filling, geometry/topology cleaning, and Euler-tour watershed tree indexing performed in QGIS prior to Step 5 export.',
+                        meta: {
+                            'Step 2 Script': 'Step2 Streams - OPTIONAL - Fill Field Value with Null Gaps.py',
+                            'Step 3 Script': 'Step3 Streams - Remove Two Point Lines.py (output: Streams Step3 Cleaned / Deleted)',
+                            'Step 4 Script': 'Step4 Streams - Create MinMax Watershed Values.py (output: Streams Step4 Populate MinMax Watershed)',
+                            'Primary Source': 'World Rivers (HydroRIVERS)'
+                        },
+                        attributes: [
+                            { name: 'HYRIV_ID / REACH_ID', type: 'Integer', description: 'Primary reach ID key.' },
+                            { name: 'MAIN_RIV', type: 'Integer', description: 'Main river identifier used to count lines per watershed in Step 3.' },
+                            { name: 'DIST_DN_KM', type: 'Real', description: 'Distance downstream to river mouth in km.' },
+                            { name: 'UPLAND_SKM', type: 'Real', description: 'Total upstream drainage area in km² (orders L5 roots in Step 4).' },
+                            { name: 'ENDORHEIC', type: 'Integer', description: 'Endorheic (internal drainage) flag.' },
+                            { name: 'DIS_AV_CMS', type: 'Real', description: 'Average river discharge in m³/s.' },
+                            { name: 'ORD_STRA / CLAS / FLOW', type: 'Integer', description: 'Strahler order, classical order, and flow order.' },
+                            { name: 'up_lines', type: 'Integer', description: 'Post-2-point removal MAIN_RIV line count (added in Step 3).' },
+                            { name: 'del_reason', type: 'String', description: 'Deleted layer tag: short_2pt or small_watershed (added in Step 3).' },
+                            { name: 'geom_issue', type: 'String', description: 'Flags empty, degenerate, non-finite, or out-of-range coordinates (added in Step 3).' },
+                            { name: 'Watershed_Id', type: 'LongLong', description: 'Sequential watershed ID assigned to each Next_down == 0 root (Step 4).' },
+                            { name: 'Min_Watershed / Max_Watershed', type: 'LongLong', description: 'Euler-tour enter/exit counters covering the reach and all upstream tributaries (Step 4).' },
+                            { name: 'err_watershed', type: 'Integer', description: '0 = clean (<=2 Next), >0 = excess upstream Next links (>2), -1 = general link/duplicate error (Step 4).' },
+                            { name: 'total_watershed_skm', type: 'Double', description: 'UPLAND_SKM copied from the watershed\'s Next_down == 0 mouth (Step 4).' }
+                        ],
+                        rules: [
+                            { rule: 'Step 2 — Fill Null Gaps (Optional)', detail: 'Shared cKDTree search (K=100, 8 sectors, IDW power 1.0): Integer fields use k=1 nearest exact; Real fields use directional IDW.' },
+                            { rule: 'Step 3 — Clean Network', detail: 'Removes 2-point lines < 1,200 m with unconnected fnode and connected tnode; drops watersheds < 3 lines (default); unsplits pseudo-node chains.' },
+                            { rule: 'Step 4 — MinMax Watershed', detail: 'Orders Next_down == 0 mouths largest-first by UPLAND_SKM with one-hop overlapping L5 basin sweep, then runs iterative Euler-tour indexing.' }
+                        ],
+                        notes: [
+                            'Step 4 supports unlimited upstream Next connections per reach and streams directly to GeoPackage (.gpkg).'
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'hydro-basins',
+                category: 'Hydrography',
+                layerType: 'polygon',
+                title: 'Basins (HydroBASINS 3-Tier)',
+                status: 'Active',
+                format: '11 PMTiles Archives',
+                summary: 'Three-tier nested watershed polygon hierarchy (L5 Coarse, L7 Mid, L11 Detailed) linked to the stream network\'s Euler-tour Min_Watershed / Max_Watershed indices and exported as PMTiles.',
+                tiers: [
+                    {
+                        id: 'basins-pmtiles',
+                        label: 'PMTiles Export (Step 7)',
+                        format: 'basins_*.pmtiles',
+                        summary: 'Final polygon archives exported from QGIS with optional small-island multipart filtering and tippecanoe shared-border simplification.',
+                        meta: {
+                            'Output Files': 'basins_l5.pmtiles, basins_l7.pmtiles, basins_l11_{af,eu,si,as,au,sa,na,ar,gr}.pmtiles',
+                            'Source Layers': 'basins_l5, basins_l7, basins_l11',
+                            'Generator Script': 'Step7 Basins - Export Polygons to Geojson (final pmtiles).py + tippecanoe',
+                            'Coordinate Precision': '4 decimal places (~11 m; HydroBASINS native grid ~450 m)',
+                            'Small-Island Filter': 'Optional: drops secondary multipart parts < 25 km² (default WGS84 ellipsoidal area) with no intersecting stream'
+                        },
+                        attributes: [
+                            { name: 'id', type: 'Integer', description: 'HydroBASINS polygon identifier (HYBAS_ID) — exported on L5 and L7.' },
+                            { name: 'pid', type: 'Integer', description: 'Parent basin ID (parent_id: L5 for L7, L7 for L11) — exported on L7 and L11.' },
+                            { name: 'min_w', type: 'Integer', description: 'Minimum stream Min_Watershed value inside the basin (0 if none).' },
+                            { name: 'max_w', type: 'Integer', description: 'Maximum stream Max_Watershed value inside the basin (L5 & L7; optional on L11).' }
+                        ],
+                        rules: [
+                            { rule: 'basins_l5.pmtiles (Tier 1 — ~4,734)', detail: 'Global L5 Coarse • -Z0 -z4 -P -l basins_l5 --detect-shared-borders --no-tile-size-limit' },
+                            { rule: 'basins_l7.pmtiles (Tier 2 — ~57,646)', detail: 'Global L7 Mid • -Z5 -z6 -P -l basins_l7 -b 0 --detect-shared-borders --no-tile-size-limit' },
+                            { rule: 'basins_l11_{reg}.pmtiles (Tier 3 — ~1,031,785)', detail: '9 regional files split by HYBAS_ID prefix (1–9); drops 0/NULL min_w • -Z7 -z8 -P -l basins_l11 -b 0 --detect-shared-borders --no-tile-size-limit' }
+                        ],
+                        notes: [
+                            'Singlepart polygons and the largest part of every multipart feature are always preserved by the small-island filter.'
+                        ]
+                    },
+                    {
+                        id: 'basins-step6',
+                        label: 'Attribute Transfer (Step 6)',
+                        format: 'Step6 Basins (.py)',
+                        summary: 'Low-RAM PyQGIS script transferring Min_Watershed / Max_Watershed from Step 4 streams onto L5, L7, and L11 basin polygons and tagging hierarchical parent_id values.',
+                        meta: {
+                            'Generator Script': 'Step6 Basins - Transfer MinMaxWatershed from Streams.py',
+                            'Input Streams': 'Streams Step4 Populate MinMax Watershed',
+                            'Outputs': 'Basin Step6 L5 Coarse.gpkg • Basin Step6 L7 Mid.gpkg • Basin Step6 L11 Detailed.gpkg',
+                            'Low-RAM Batch Size': '100,000 L11 polygons per chunk (configurable via MAX_CHUNK_POLYS)'
+                        },
+                        attributes: [
+                            { name: 'Min_Watershed', type: 'LongLong', description: 'Minimum Min_Watershed of stream lines matched to the polygon (or backfilled via NEXT_DOWN).' },
+                            { name: 'Max_Watershed', type: 'LongLong', description: 'Maximum Max_Watershed of stream lines matched to the polygon (or backfilled via NEXT_DOWN).' },
+                            { name: 'parent_id', type: 'LongLong', description: 'Enclosing parent basin ID (L5 HYBAS_ID for L7; L7 HYBAS_ID for L11).' }
+                        ],
+                        rules: [
+                            { rule: 'Line Midpoint Matching', detail: 'Default matches stream line midpoints inside polygons to prevent border bleed across adjacent basins.' },
+                            { rule: 'NEXT_DOWN Backfill', detail: 'Unmatched polygons trace NEXT_DOWN chains downstream to inherit valid Min/Max values; unresolved holes are set to 0.' },
+                            { rule: 'Tier Processing Order', detail: 'L5 indexed & written -> tags L7 parent_id -> frees L5 -> L7 indexed & written -> tags L11 parent_id -> frees L7 -> L11 chunked.' }
+                        ],
+                        notes: [
+                            'Preserves existing HydroBASINS attributes (excluding stale min/max/fid/parent_id fields).'
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'hydro-dams-merged',
+                category: 'Hydrography',
+                layerType: 'point',
                 title: 'Dams (GDW v1.0 + Wikidata)',
                 status: 'Active',
                 format: 'JS Data + PMTiles',
@@ -702,8 +1026,9 @@
             },
             {
                 id: 'hydro-water-bodies',
-                category: 'Overlays',
-                title: 'Hydrography — Lakes & Reservoirs',
+                category: 'Hydrography',
+                layerType: 'polygon',
+                title: 'Lakes & Reservoirs',
                 status: 'Active',
                 format: 'PMTiles (water_bodies.pmtiles)',
                 summary: 'Merged polygon vector tile layer combining all GDW reservoirs with deduplicated HydroLAKES natural lakes and unmatched reservoirs.',
@@ -743,8 +1068,9 @@
                 ]
             },
             {
-                id: 'overlay-waterfalls',
-                category: 'Overlays',
+                id: 'hydro-waterfalls',
+                category: 'Hydrography',
+                layerType: 'point',
                 title: 'Waterfalls',
                 status: 'Active',
                 format: 'JS Data (waterfalls_data.js)',
@@ -781,9 +1107,14 @@
                     'Stream snap uses wsFields = ["min_w", "max_w", "up", "dis"] and breaks <=250 m ties by higher discharge, then upland area.'
                 ]
             },
+
+            // -----------------------------------------------------------------
+            // OVERLAYS
+            // -----------------------------------------------------------------
             {
                 id: 'overlay-airports',
                 category: 'Overlays',
+                layerType: 'network',
                 title: 'Airports & Flight Routes',
                 status: 'Active',
                 format: 'JS Data (2 Files)',
@@ -854,38 +1185,106 @@
             {
                 id: 'overlay-satellites',
                 category: 'Overlays',
+                layerType: 'symbols',
                 title: 'Satellites',
                 status: 'Active',
-                format: 'JS Data (satellites_data.js)',
-                summary: 'Deduplicated NORAD General Perturbations (GP) Two-Line Element (TLE) orbital catalog downloaded from CelesTrak for offline real-time SGP4 propagation in the browser.',
-                meta: {
-                    'Output File': 'satellites_data.js (window.SATELLITES_DATA)',
-                    'Generator Script': 'EXPORT_satellites.py',
-                    'Primary Source': 'CelesTrak NORAD GP TLEs (https://celestrak.org/NORAD/elements/gp.php)',
-                    'Propagation': 'Client-side SGP4 via satellites.js / satellite.js (offline)',
-                    'Deduplication': 'Unique NORAD ID kept in priority group order',
-                    'Snapshot Freshness': 'LEO: ~1–2 weeks (atmospheric drag) • MEO/GEO: months'
-                },
-                attributes: [
-                    { name: '[0] norad_id', type: 'String', description: '5-character NORAD catalog number parsed from TLE line 1 (columns 3–7).' },
-                    { name: '[1] name', type: 'String', description: 'Satellite common name from TLE header line.' },
-                    { name: '[2] group_key', type: 'String', description: 'Constellation/group key (stations, weather, gps-ops, galileo, glo-ops, beidou, resource, qzss, navic).' },
-                    { name: '[3] tle_line1', type: 'String', description: 'Standardized 69-character TLE line 1 (epoch, drag, element set metadata).' },
-                    { name: '[4] tle_line2', type: 'String', description: 'Standardized 69-character TLE line 2 (inclination, eccentricity, mean motion, orbital angles).' }
-                ],
-                rules: [
-                    { rule: 'stations', detail: 'Space Stations (ISS, Tiangong) — LEO (~400 km) — all kept' },
-                    { rule: 'weather', detail: 'Weather (NOAA, GOES) — Polar LEO & GEO — evenly sampled up to 80' },
-                    { rule: 'gps-ops', detail: 'GPS (USA) — MEO (~20,200 km) — all kept' },
-                    { rule: 'galileo', detail: 'Galileo (EU) — MEO (~23,222 km) — all kept' },
-                    { rule: 'glo-ops', detail: 'GLONASS (Russia) — MEO (~19,100 km) — all kept' },
-                    { rule: 'beidou', detail: 'BeiDou (China) — MEO / IGSO / GEO — all kept' },
-                    { rule: 'resource', detail: 'Earth Observation — Sun-sync LEO — evenly sampled up to 100' },
-                    { rule: 'qzss / navic', detail: 'Regional GNSS extracted from CelesTrak "gnss" catalog by name tokens (QZS-/MICHIBIKI, IRNSS/NAVIC)' }
-                ],
-                notes: [
-                    'Top-level payload includes generatedAt (UTC snapshot timestamp) and a groups label dictionary.',
-                    'Downloads pause 5 seconds between CelesTrak group requests to respect rate limits.'
+                format: 'JS Data + Synthetic Shells',
+                summary: 'Offline real-time satellite tracker combining CelesTrak NORAD GP TLEs (SGP4 propagation) with synthetic Walker-Delta orbital shells for Starlink (active & future) and broadband alternatives (OneWeb, Iridium NEXT, Viasat/HughesNet, Amazon Leo/Kuiper, AST SpaceMobile).',
+                tiers: [
+                    {
+                        id: 'celestrak-tle',
+                        label: 'CelesTrak TLE Catalog',
+                        format: 'satellites_data.js',
+                        summary: 'Deduplicated NORAD General Perturbations (GP) Two-Line Element (TLE) orbital catalog downloaded from CelesTrak for offline real-time SGP4 propagation in the browser.',
+                        meta: {
+                            'Output File': 'satellites_data.js (window.SATELLITES_DATA)',
+                            'Generator Script': 'EXPORT_satellites.py',
+                            'Controller Script': 'opensatellites.js',
+                            'Primary Source': 'CelesTrak NORAD GP TLEs (https://celestrak.org/NORAD/elements/gp.php)',
+                            'Propagation': 'Client-side SGP4 via satellite.js (offline, 1 Hz at 1x / 4 Hz fast-forward)',
+                            'Deduplication': 'Unique NORAD ID kept in priority group order',
+                            'Snapshot Freshness': 'LEO: ~1–2 weeks (atmospheric drag) • MEO/GEO: months'
+                        },
+                        attributes: [
+                            { name: '[0] norad_id', type: 'String', description: '5-character NORAD catalog number parsed from TLE line 1 (columns 3–7).' },
+                            { name: '[1] name', type: 'String', description: 'Satellite common name from TLE header line.' },
+                            { name: '[2] group_key', type: 'String', description: 'Constellation/group key (stations, weather, gps-ops, galileo, glo-ops, beidou, resource, qzss, navic).' },
+                            { name: '[3] tle_line1', type: 'String', description: 'Standardized 69-character TLE line 1 (epoch, drag, element set metadata).' },
+                            { name: '[4] tle_line2', type: 'String', description: 'Standardized 69-character TLE line 2 (inclination, eccentricity, mean motion, orbital angles).' }
+                        ],
+                        rules: [
+                            { rule: 'stations', detail: 'Space Stations (ISS, Tiangong) — LEO (~400 km) — all kept (custom ISS & CSS silhouettes)' },
+                            { rule: 'weather', detail: 'Weather (NOAA, GOES) — Polar LEO & GEO — evenly sampled up to 80' },
+                            { rule: 'gps-ops', detail: 'GPS (USA) — MEO (~20,200 km) — all kept' },
+                            { rule: 'galileo', detail: 'Galileo (EU) — MEO (~23,222 km) — all kept' },
+                            { rule: 'glo-ops', detail: 'GLONASS (Russia) — MEO (~19,100 km) — all kept' },
+                            { rule: 'beidou', detail: 'BeiDou (China) — MEO / IGSO / GEO — all kept' },
+                            { rule: 'resource', detail: 'Earth Observation — Sun-sync LEO — evenly sampled up to 100' },
+                            { rule: 'qzss / navic', detail: 'Regional GNSS extracted from CelesTrak "gnss" catalog by name tokens (QZS-/MICHIBIKI, IRNSS/NAVIC)' }
+                        ],
+                        notes: [
+                            'Top-level payload includes generatedAt (UTC snapshot timestamp) and a groups label dictionary.',
+                            'Downloads pause 5 seconds between CelesTrak group requests to respect rate limits.'
+                        ]
+                    },
+                    {
+                        id: 'starlink-shells',
+                        label: 'Starlink Orbital Shells',
+                        format: 'opensatellites.js',
+                        summary: 'Synthetic Walker-Delta orbital shells rendered in real time as GPU circle markers with solid (core active) and dashed (Gen2 / planned future) orbital tracks and clickable horizon footprints.',
+                        meta: {
+                            'Source Script': 'opensatellites.js (STARLINK_SHELLS)',
+                            'Orbit Model': 'Circular Walker-Delta shells (analytical inclination, RAAN & phasing)',
+                            'Core Active Group': 'sl-shell-all (Groups 1, 2, 3 & Gen2 43° — solid lines)',
+                            'Additional / Future': 'Gen2 / Grp 4 (53°, 525 km) & 5 planned future shells (dashed lines)',
+                            'Physics Engine': 'EARTH_RADIUS_KM = 6,371 km • MU = 398,600.4418 km³/s²',
+                            'Rendering Layer': 'lyr-starlink-sats (GPU circles) + lyr-sat-track / lyr-sat-track-dashed'
+                        },
+                        attributes: [
+                            { name: 'id', type: 'String', description: 'Unique synthetic identifier (e.g., sl-shell-1:p1:s1).' },
+                            { name: 'shellKey', type: 'String', description: 'Shell identifier key matching STARLINK_SHELLS.' },
+                            { name: 'plane / planes', type: 'Integer', description: 'Orbital plane index and total plane count for the shell.' },
+                            { name: 'slot / satsPerPlane', type: 'Integer', description: 'Satellite slot index and satellites per plane.' },
+                            { name: 'altKm', type: 'Number', description: 'Nominal circular shell altitude in kilometers.' },
+                            { name: 'speedKms / periodMin', type: 'Number', description: 'Derived circular orbital velocity (km/s) and orbital period (minutes).' },
+                            { name: 'statusTag', type: 'String', description: 'Uniform Shell or Planned Future Shell classification.' }
+                        ],
+                        rules: [
+                            { rule: 'Group 1 (sl-shell-1)', detail: '53.0° inc • 550 km alt • 72 planes × 22 sats (1,584 total) • F=17 • solid red (in All Active)' },
+                            { rule: 'Group 2 (sl-shell-2)', detail: '70.0° inc • 570 km alt • 36 planes × 20 sats (720 total) • F=11 • solid orange (in All Active)' },
+                            { rule: 'Group 3 (sl-shell-3)', detail: '97.6° inc • 560 km alt • 6 planes × 58 sats (348 total) • F=1 • solid pink (in All Active)' },
+                            { rule: 'Gen2 43° (sl-shell-43)', detail: '43.0° inc • 530 km alt • 28 planes × 120 sats (3,360 total) • F=7 • solid rose (in All Active)' },
+                            { rule: 'Gen2 / Grp 4 (sl-shell-53g2)', detail: '53.0° inc • 525 km alt • 28 planes × 120 sats (3,360 total) • F=9 • dashed (excluded from All Active)' },
+                            { rule: 'Future Gen2 Low-Lat (sl-shell-fut-33)', detail: '33.0° inc • 535 km alt • 28 planes × 120 sats (3,360 total) • F=7 • dashed cyan' },
+                            { rule: 'Future VLEO 53° (sl-shell-fut-340)', detail: '53.0° inc • 340 km alt • 48 planes × 60 sats (2,880 total) • F=13 • dashed violet' },
+                            { rule: 'Future VLEO 48° (sl-shell-fut-345)', detail: '48.0° inc • 345 km alt • 48 planes × 52 sats (2,496 total) • F=11 • dashed purple' },
+                            { rule: 'Future VLEO 38° (sl-shell-fut-350)', detail: '38.0° inc • 350 km alt • 48 planes × 52 sats (2,496 total) • F=11 • dashed fuchsia' },
+                            { rule: 'Future VLEO Polar (sl-shell-fut-360)', detail: '96.9° inc • 360 km alt • 12 planes × 60 sats (720 total) • F=3 • dashed emerald' }
+                        ],
+                        notes: [
+                            'Clicking any Starlink satellite displays its plane/slot, altitude, speed, period, and Earth-surface horizon visibility ring.',
+                            'Synthetic shells are computed analytically in memory (no TLE download required) and respond to the simulation speed control (Pause, 1x, 10x, 60x).'
+                        ]
+                    },
+                    {
+                        id: 'starlink-alternatives',
+                        label: 'Starlink Alternatives',
+                        format: 'opensatellites.js',
+                        summary: 'Synthetic LEO and geostationary (GEO) broadband constellations modeled alongside Starlink for coverage and orbital comparisons.',
+                        meta: {
+                            'Source Script': 'opensatellites.js (ALT_CONSTELLATIONS)',
+                            'Active Group (alt-all)': 'Eutelsat OneWeb, Iridium NEXT, Viasat & HughesNet (solid lines)',
+                            'Ramping / Future': 'Amazon Leo / Kuiper (3 shells) & AST SpaceMobile BlueBird (dashed lines)',
+                            'GEO Belt Slots': '11 named satellites at 0° latitude, 35,786 km altitude'
+                        },
+                        rules: [
+                            { rule: 'Eutelsat OneWeb (alt-oneweb)', detail: '86.4° inc • 1,200 km • 12 planes × 54 sats (648 total) • Active solid green' },
+                            { rule: 'Iridium NEXT (alt-iridium)', detail: '86.4° inc • 780 km • 6 planes × 11 sats (66 total) • Active solid yellow' },
+                            { rule: 'Viasat & HughesNet (alt-viasat-hughes)', detail: '0° GEO • 35,786 km • 11 named satellites (ViaSat-1/2/3 F1–F3, Hughes JUPITER 1–3, 65W, 63W, 20W)' },
+                            { rule: 'Amazon Leo / Kuiper (alt-amazon-leo)', detail: '3 shells: 51.9°/630 km (34×34), 42°/610 km (36×36), 33°/590 km (28×28) • dashed amber/orange' },
+                            { rule: 'AST SpaceMobile (alt-ast)', detail: '53.0° inc • 520 km • 8 planes × 31 sats (248 FCC authorized) • dashed sky blue' }
+                        ]
+                    }
                 ]
             }
         ];
@@ -893,6 +1292,13 @@
         // ---------------------------------------------------------------------
         // Rendering Logic
         // ---------------------------------------------------------------------
+        const NAV_ROWS = [
+            { id: 'nav-row-base', cat: 'Base Layers' },
+            { id: 'nav-row-enhancements', cat: 'Enhancements' },
+            { id: 'nav-row-hydrography', cat: 'Hydrography' },
+            { id: 'nav-row-overlays', cat: 'Overlays' }
+        ];
+
         const state = {
             category: 'Base Layers',
             query: ''
@@ -917,31 +1323,21 @@
         }
 
         function buildNavBox() {
-            const row1 = document.getElementById('nav-row-primary');
-            const row2 = document.getElementById('nav-row-overlays');
+            NAV_ROWS.forEach(({ id, cat }) => {
+                const rowEl = document.getElementById(id);
+                if (!rowEl) return;
 
-            const baseLinks = LAYER_METADATA
-                .filter((l) => l.category === 'Base Layers')
-                .map((l) => `<a class="jump-link" href="#${escapeHtml(l.id)}" data-target-id="${escapeHtml(l.id)}" data-target-cat="Base Layers">${escapeHtml(l.title)}</a>`)
-                .join('');
+                const links = LAYER_METADATA
+                    .filter((l) => l.category === cat)
+                    .map((l) => `<a class="jump-link" href="#${escapeHtml(l.id)}" data-target-id="${escapeHtml(l.id)}" data-target-cat="${escapeHtml(cat)}">${escapeHtml(l.title)}</a>`)
+                    .join('');
 
-            const overlayLinks = LAYER_METADATA
-                .filter((l) => l.category === 'Overlays')
-                .map((l) => `<a class="jump-link" href="#${escapeHtml(l.id)}" data-target-id="${escapeHtml(l.id)}" data-target-cat="Overlays">${escapeHtml(l.title)}</a>`)
-                .join('');
-
-            const baseActive = state.category === 'Base Layers' ? 'active' : '';
-            const ovActive = state.category === 'Overlays' ? 'active' : '';
-
-            row1.innerHTML = `
-                <button type="button" class="pill ${baseActive}" data-cat="Base Layers">Base Layers</button>
-                ${baseLinks}
-            `;
-
-            row2.innerHTML = `
-                <button type="button" class="pill ${ovActive}" data-cat="Overlays">Overlays</button>
-                ${overlayLinks}
-            `;
+                const activeCls = state.category === cat ? 'active' : '';
+                rowEl.innerHTML = `
+                    <button type="button" class="pill ${activeCls}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>
+                    ${links}
+                `;
+            });
 
             document.querySelectorAll('.toc-nav-box .pill').forEach((btn) => {
                 btn.addEventListener('click', () => {
@@ -951,7 +1347,7 @@
                 });
             });
 
-            // Auto-switch view to Base Layers or Overlays before scrolling to the selected layer
+            // Auto-switch view to the layer's category before scrolling to the selected card
             document.querySelectorAll('.toc-nav-box .jump-link').forEach((link) => {
                 link.addEventListener('click', (e) => {
                     e.preventDefault();
@@ -1052,6 +1448,13 @@
         function renderCard(layer) {
             const isActive = (layer.status || 'Active').toLowerCase() === 'active';
             const statusClass = isActive ? 'badge-status-active' : 'badge-status-stub';
+            const typeMeta = LAYER_TYPE_ICONS[layer.layerType] || null;
+            const iconHtml = typeMeta
+                ? `<span class="layer-icon" title="Layer type: ${escapeHtml(typeMeta.label)}" aria-label="${escapeHtml(typeMeta.label)}">${typeMeta.svg}</span>`
+                : '';
+            const typeBadgeHtml = typeMeta
+                ? `<span class="badge badge-type">${escapeHtml(typeMeta.label)}</span>`
+                : '';
             const searchBlob = JSON.stringify(layer).toLowerCase();
 
             let innerContent = '';
@@ -1098,10 +1501,14 @@
                 <article class="layer-card" id="${escapeHtml(layer.id)}" data-cat="${escapeHtml(layer.category)}" data-search="${escapeHtml(searchBlob)}">
                     <div class="layer-top">
                         <div class="layer-title-group">
-                            <h3>${escapeHtml(layer.title)}</h3>
+                            <div class="layer-title-row">
+                                ${iconHtml}
+                                <h3>${escapeHtml(layer.title)}</h3>
+                            </div>
                             <p class="layer-summary">${escapeHtml(layer.summary)}</p>
                         </div>
                         <div class="badges">
+                            ${typeBadgeHtml}
                             <span class="badge badge-format">${escapeHtml(layer.format)}</span>
                             <span class="badge ${statusClass}">${escapeHtml(layer.status || 'Active')}</span>
                         </div>
@@ -1195,9 +1602,9 @@
         buildNavBox();
         renderAllSections();
         applyFilters();
-if (window.self !== window.top) {
-    document.querySelector('.btn-back')?.remove();
-}
+        if (window.self !== window.top) {
+            document.querySelector('.btn-back')?.remove();
+        }
     </script>
 </body>
 </html>
