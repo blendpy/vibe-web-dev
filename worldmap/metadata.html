@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Layer Metadata — Global Map &amp; Hydrography</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --surface-alt: #f1f5f9;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text: #0f172a;
+            --text-muted: #475569;
+            --text-subtle: #64748b;
+            --accent: #0284c7;
+            --accent-hover: #0369a1;
+            --accent-soft: #e0f2fe;
+            --amber-soft: #fef3c7;
+            --amber-text: #92400e;
+            --emerald-soft: #d1fae5;
+            --emerald-text: #065f46;
+            --slate-soft: #e2e8f0;
+            --slate-text: #334155;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 24px 20px 64px;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        .title-block h1 {
+            margin: 0 0 6px;
+            font-size: 1.65rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+        }
+
+        .title-block p {
+            margin: 0;
+            font-size: 0.92rem;
+            color: var(--text-muted);
+            max-width: 720px;
+        }
+
+        .crs-banner {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border-strong);
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: var(--shadow);
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .btn-back:hover {
+            background: var(--surface-alt);
+            border-color: var(--accent);
+            color: var(--accent-hover);
+        }
+
+        /* Search Bar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .search-wrap {
+            position: relative;
+            flex: 1 1 280px;
+            max-width: 460px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 9px 12px;
+            font-size: 0.88rem;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+        }
+
+        /* Navigation & Filter Box */
+        .toc-nav-box {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 24px;
+            padding: 12px 14px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            font-size: 0.8rem;
+        }
+
+        .nav-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pill {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface);
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .pill:hover {
+            border-color: var(--accent);
+            color: var(--accent-hover);
+        }
+
+        .pill.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .jump-link {
+            color: var(--accent-hover);
+            text-decoration: none;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: var(--accent-soft);
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .jump-link:hover {
+            background: #bae6fd;
+        }
+
+        .row-divider {
+            height: 1px;
+            background: var(--border);
+            width: 100%;
+        }
+
+        /* Category sections */
+        .category-section {
+            margin-bottom: 32px;
+        }
+
+        .category-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0 0 12px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .category-header h2 {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .category-count {
+            font-size: 0.78rem;
+            color: var(--text-subtle);
+            font-weight: 600;
+        }
+
+        /* Layer Cards */
+        .layer-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 18px 20px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow);
+            scroll-margin-top: 16px;
+        }
+
+        .layer-card.hidden {
+            display: none;
+        }
+
+        .layer-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .layer-title-group h3 {
+            margin: 0 0 4px;
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .layer-summary {
+            margin: 0;
+            font-size: 0.88rem;
+            color: var(--text-muted);
+        }
+
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+        }
+
+        .badge-format { background: var(--accent-soft); color: var(--accent-hover); }
+        .badge-status-active { background: var(--emerald-soft); color: var(--emerald-text); }
+        .badge-status-stub { background: var(--amber-soft); color: var(--amber-text); }
+
+        /* Tier / Sub-dataset Group Switcher */
+        .tier-toggle-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 14px 0 12px;
+        }
+
+        .tier-btn {
+            padding: 6px 13px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-strong);
+            background: var(--surface-alt);
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .tier-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent-hover);
+        }
+
+        .tier-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .tier-panel.hidden {
+            display: none;
+        }
+
+        /* Key-Value Metadata Grid */
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 10px 18px;
+            margin: 12px 0;
+            padding: 12px 14px;
+            background: var(--surface-alt);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            font-size: 0.82rem;
+        }
+
+        .meta-item dt {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-subtle);
+            margin-bottom: 2px;
+        }
+
+        .meta-item dd {
+            margin: 0;
+            color: var(--text);
+            word-break: break-word;
+        }
+
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.8em;
+            background: #e2e8f0;
+            padding: 1px 5px;
+            border-radius: 4px;
+            color: #0f172a;
+        }
+
+        .sub-heading {
+            margin: 16px 0 8px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-subtle);
+        }
+
+        /* Collapsible Fields Toggle Button */
+        .fields-toggle-row {
+            margin: 14px 0 8px;
+        }
+
+        .fields-toggle-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-strong);
+            background: var(--surface-alt);
+            color: var(--text);
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .fields-toggle-btn:hover {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent-hover);
+        }
+
+        .fields-container.hidden {
+            display: none;
+        }
+
+        /* Attribute & Rule Tables */
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            margin-top: 6px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        th {
+            background: var(--surface-alt);
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .notes-list {
+            margin: 8px 0 0;
+            padding-left: 20px;
+            font-size: 0.84rem;
+            color: var(--text-muted);
+        }
+
+        .notes-list li {
+            margin-bottom: 4px;
+        }
+
+        .empty-state {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+            background: var(--surface);
+            border: 1px dashed var(--border-strong);
+            border-radius: var(--radius);
+            color: var(--text-muted);
+            font-size: 0.92rem;
+        }
+
+        footer {
+            margin-top: 32px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--text-subtle);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .template-note {
+            margin-top: 24px;
+            padding: 14px 16px;
+            border-radius: var(--radius);
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            font-size: 0.82rem;
+            color: #0c4a6e;
+        }
+
+        .template-note strong {
+            display: block;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="title-block">
+                <h1>Map Layer Metadata</h1>
+                <p>Technical documentation for base layers, dams, hydrography (lakes &amp; reservoirs), waterfalls, airports, and satellites used in the interactive web map.</p>
+                <div class="crs-banner">CRS / Projection (All Layers): Web Mercator (EPSG:3857)</div>
+            </div>
+            <div class="header-actions">
+                <a href="index.html" class="btn-back">&larr; Back to Map</a>
+            </div>
+        </header>
+
+        <div class="toolbar">
+            <div class="search-wrap">
+                <input
+                    type="search"
+                    id="meta-search"
+                    class="search-input"
+                    placeholder="Filter layers, fields, or scripts (e.g., GDW_ID, HydroLAKES, CelesTrak, IATA)..."
+                    aria-label="Filter layers"
+                />
+            </div>
+        </div>
+
+        <nav class="toc-nav-box" aria-label="Layer filters and quick navigation">
+            <div class="nav-row" id="nav-row-primary"></div>
+            <div class="row-divider"></div>
+            <div class="nav-row" id="nav-row-overlays"></div>
+        </nav>
+
+        <main id="metadata-root"></main>
+
+        <div id="empty-state" class="empty-state">
+            No layers match your current search or category filter.
+        </div>
+
+        <div class="template-note">
+            <strong>Adding a new layer</strong>
+            Add a new object to the <code>LAYER_METADATA</code> array inside the <code>&lt;script&gt;</code> tag of this file. The search bar, category filters, jump links, and collapsible field tables update automatically.
+        </div>
+
+        <footer>
+            <span>Note: Source datasets come from external providers and may be governed by licenses separate from this project.</span>
+            <span id="last-updated"></span>
+        </footer>
+    </div>
+
+    <script>
+        /* =====================================================================
+         * LAYER METADATA REGISTRY
+         * Categories: 'Base Layers', 'Overlays'
+         * All layers share CRS / Projection: Web Mercator (EPSG:3857) (shown in header)
+         * ===================================================================== */
+        const LAYER_METADATA = [
+            // -----------------------------------------------------------------
+            // BASE LAYERS
+            // -----------------------------------------------------------------
+            {
+                id: 'base-shade-relief',
+                category: 'Base Layers',
+                title: 'Shade Relief',
+                status: 'Active',
+                format: 'Raster / DEM Tiles',
+                summary: 'Shaded relief base map layer providing terrain elevation context beneath vector overlays.',
+                meta: {
+                    'Layer Type': 'Base Layer',
+                    'Default Role': 'Terrain / elevation visualization',
+                    'Source': 'Add source / attribution details here'
+                },
+                notes: [
+                    'Add DEM tile URL, vertical exaggeration, hillshade parameters, and palette thresholds as needed.'
+                ]
+            },
+            {
+                id: 'base-osm',
+                category: 'Base Layers',
+                title: 'OpenStreetMap',
+                status: 'Active',
+                format: 'Raster / Vector Tiles',
+                summary: 'General-purpose reference base map displaying roads, cities, boundaries, and labels from OpenStreetMap.',
+                meta: {
+                    'Layer Type': 'Base Layer',
+                    'Attribution': '© OpenStreetMap contributors',
+                    'Source': 'https://www.openstreetmap.org/'
+                },
+                notes: [
+                    'Add specific tile server URL or style template if customized.'
+                ]
+            },
+            {
+                id: 'base-imagery',
+                category: 'Base Layers',
+                title: 'Imagery',
+                status: 'Active',
+                format: 'Raster Satellite Imagery',
+                summary: 'Aerial and satellite imagery base map for visual inspection of reservoirs, dams, rivers, and landforms.',
+                meta: {
+                    'Layer Type': 'Base Layer',
+                    'Source': 'Add imagery provider / attribution details here'
+                },
+                notes: [
+                    'Useful for verifying dam crest locations, spillways, and lake shorelines.'
+                ]
+            },
+            {
+                id: 'base-dark-carto',
+                category: 'Base Layers',
+                title: 'Dark Carto',
+                status: 'Active',
+                format: 'Raster / Vector Tiles',
+                summary: 'Low-contrast dark base map designed to make bright stream networks, watersheds, and point overlays stand out.',
+                meta: {
+                    'Layer Type': 'Base Layer',
+                    'Attribution': '© CARTO, © OpenStreetMap contributors',
+                    'Source': 'https://carto.com/basemaps/'
+                },
+                notes: [
+                    'Recommended when highlighting upstream/downstream watershed traces.'
+                ]
+            },
+
+            // -----------------------------------------------------------------
+            // OVERLAYS
+            // -----------------------------------------------------------------
+            {
+                id: 'dams-merged',
+                category: 'Overlays',
+                title: 'Dams (GDW v1.0 + Wikidata)',
+                status: 'Active',
+                format: 'JS Data + PMTiles',
+                summary: 'Global dam barriers exported from Global Dam Watch (GDW v1.0) into two tier groups: curated major dams (Tier 1–3) enriched with Wikidata, and all remaining barriers (Tier 4) served as zero-drop vector tiles.',
+                tiers: [
+                    {
+                        id: 't1-t3',
+                        label: 'Tier 1–3 (Major Curated)',
+                        format: 'dams_data.js',
+                        summary: 'Curated global major dams exported from GDW v1.0 and enriched with Wikidata attributes, Wikipedia links, and stream-network reach joins.',
+                        meta: {
+                            'Output File': 'dams_data.js (window.DAMS_DATA)',
+                            'Generator Script': 'EXPORT_dams_gdw_3.py',
+                            'Primary Source': 'Global Dam Watch (GDW) v1.0 (.gpkg/.sqlite)',
+                            'Enrichment Source': 'Wikidata dams JS (wiki_slug, capacity_mw, sitelinks, names)',
+                            'Inclusion Cutoff': 'CAP_MCM >= 100 OR DAM_HGT_M >= 50 (plus name-matched T4 promotions)',
+                            'Coordinate Precision': '4 decimal places (~11 m at equator)',
+                            'Stream Join': 'HYRIV_ID direct lookup + R-tree spatial snapping fallback (4 km default)'
+                        },
+                        attributes: [
+                            { name: 'lon', type: 'Number', description: 'Longitude in decimal degrees (rounded to 4 decimals).' },
+                            { name: 'lat', type: 'Number', description: 'Latitude in decimal degrees (rounded to 4 decimals).' },
+                            { name: 'name', type: 'String', description: 'Display name (Wikidata name, GDW DAM_NAME, RES_NAME, river fallback, or GDW ID).' },
+                            { name: 'country', type: 'String', description: 'Primary country (or "Country / Secondary" for transboundary dams).' },
+                            { name: 'height_m', type: 'Number | null', description: 'Dam height in meters (cleaned from DAM_HGT_M, range 1–450 m).' },
+                            { name: 'capacity_mw', type: 'Number | null', description: 'Installed hydropower capacity in megawatts (from Wikidata enrichment).' },
+                            { name: 'cap_mcm', type: 'Number | null', description: 'Reservoir storage capacity in million cubic meters (CAP_MCM).' },
+                            { name: 'area_skm', type: 'Number | null', description: 'Reservoir surface area in square kilometers (AREA_SKM).' },
+                            { name: 'year_dam', type: 'Integer | null', description: 'Year completed/commissioned (YEAR_DAM or parsed from year_txt, 1000–2035).' },
+                            { name: 'sitelinks', type: 'Integer', description: 'Wikidata sitelink count used for prominence ranking and tiering.' },
+                            { name: 'url', type: 'String', description: 'External reference URL from GDW (url / wiki_url / link column).' },
+                            { name: 'wiki_slug', type: 'String', description: 'Wikipedia slug (bare for en, or es:/pt:/fr: prefix for multilingual summaries).' },
+                            { name: 'gdw_id', type: 'Integer | null', description: 'Global Dam Watch unique barrier ID (links to GDW reservoir polygons).' },
+                            { name: 'ws', type: 'Array | null', description: 'Linked stream reach array: [min_w, max_w, up, dis] (watershed bounds, upland km², discharge m³/s).' },
+                            { name: 'tier', type: 'Integer (1–3)', description: 'Zoom visibility tier (T1: z1–z3, T2: z4–z5, T3: z6+).' }
+                        ],
+                        rules: [
+                            { rule: 'Tier 1 (z1–z3 Global Icons)', detail: 'cap_mcm >= 5,000 OR capacity_mw >= 2,000 OR height_m >= 180 m OR sitelinks >= 20' },
+                            { rule: 'Tier 2 (z4–z5 Regional)', detail: 'cap_mcm >= 500 OR capacity_mw >= 500 OR height_m >= 100 m OR sitelinks >= 12 OR dis >= 1,000 m³/s' },
+                            { rule: 'Tier 3 (z6+ Curated)', detail: 'All remaining dams meeting the T1–T3 cutoff (still visible at z8+ alongside T4 PMTiles)' },
+                            { rule: 'Wikidata Merge Passes', detail: 'Pass A: <=4 km + name match (T1–T3) • Pass B: <=1.5 km proximity/height (T1–T3) • Pass C: <=2 km name-only match promotes T4 to JS • Pass D: optional append unmatched' }
+                        ],
+                        notes: [
+                            'Manual overrides are stored in dam_wiki_cache.json and preserved across rebuilds.',
+                            'Original pure-Wikidata dams_data.js is automatically backed up to dams_data_wikidata.js on first overwrite.'
+                        ]
+                    },
+                    {
+                        id: 't4',
+                        label: 'Tier 4 (Remaining GDW Barriers)',
+                        format: 'dams_t4.pmtiles',
+                        summary: 'Zero-drop vector tile layer containing all remaining GDW v1.0 barriers below the T1–T3 cutoff, displayed at zoom 8 and higher.',
+                        meta: {
+                            'Output File': 'pmtiles/dams_t4.pmtiles (source: dams_t4.geojsonl)',
+                            'Source Layer': 'dams_t4',
+                            'Generator Script': 'EXPORT_dams_gdw_3.py + tippecanoe',
+                            'Primary Source': 'Global Dam Watch (GDW) v1.0',
+                            'Zoom Range': 'z8 – z9 (MapLibre overzooms cleanly at z10+)',
+                            'Tippecanoe Flags': '-Z8 -z9 -P -l dams_t4 -b 2 -r1 --no-feature-limit --no-tile-size-limit',
+                            'Size Target': '< 100 MB (GitHub per-file limit)'
+                        },
+                        attributes: [
+                            { name: 'gdw_id', type: 'Integer', description: 'Global Dam Watch unique barrier ID.' },
+                            { name: 'n', type: 'String', description: 'Dam name or reservoir name (when available).' },
+                            { name: 'r', type: 'String', description: 'River name (included only when n is absent).' },
+                            { name: 'h', type: 'Number', description: 'Dam height in meters (DAM_HGT_M).' },
+                            { name: 'm', type: 'Number', description: 'Reservoir storage capacity in MCM (CAP_MCM).' },
+                            { name: 'a', type: 'Number', description: 'Reservoir surface area in km² (AREA_SKM).' },
+                            { name: 'YEAR_DAM', type: 'Integer', description: 'Year completed/commissioned (uppercase key in T4 PMTiles).' },
+                            { name: 'URL', type: 'String', description: 'External reference URL from GDW (uppercase key in T4 PMTiles).' },
+                            { name: 'min_w / max_w', type: 'Integer', description: 'Stream network watershed index bounds for upstream/downstream tracing.' },
+                            { name: 'up', type: 'Integer', description: 'Upland contributing area in km² (if > 0).' },
+                            { name: 'dis', type: 'Number', description: 'Average river discharge in m³/s (if > 0).' }
+                        ],
+                        notes: [
+                            'Unnamed barriers without a matching river name still render as icons and link to reservoirs via gdw_id.',
+                            'Labels for named T4 barriers appear at z9+ when both Dams and Labels checkboxes are enabled.'
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'hydro-water-bodies',
+                category: 'Overlays',
+                title: 'Hydrography — Lakes & Reservoirs',
+                status: 'Active',
+                format: 'PMTiles (water_bodies.pmtiles)',
+                summary: 'Merged polygon vector tile layer combining all GDW reservoirs with deduplicated HydroLAKES natural lakes and unmatched reservoirs.',
+                meta: {
+                    'Output File': 'pmtiles/water_bodies.pmtiles (source: water_bodies.geojsonl)',
+                    'Source Layer': 'water_bodies',
+                    'Generator Script': 'EXPORT_water_bodies.py + tippecanoe',
+                    'Primary Sources': 'GDW Reservoirs (.gpkg) + HydroLAKES (.gpkg)',
+                    'Zoom Range': 'z2 – z9 (overzooms cleanly beyond z9)',
+                    'Coordinate Precision': '4 decimal places (~11 m at equator)',
+                    'Tippecanoe Flags': '-Z2 -z9 -P -l water_bodies -b 2 -pt --no-tile-size-limit',
+                    'Deduplication': 'HydroLAKES dropped when matching GDW by hylak_id, grand_id, or spatial point-in-polygon overlap (area ratio >= 0.25)'
+                },
+                attributes: [
+                    { name: 't', type: 'Integer (0 | 1)', description: 'Feature type: 1 = reservoir (GDW or unmatched HydroLAKES Lake_type=2), 0 = natural lake (incl. Lake_type=3 control structures).' },
+                    { name: 'GDW_ID', type: 'Integer', description: 'Global Dam Watch ID (present on GDW reservoir polygons).' },
+                    { name: 'n', type: 'String', description: 'Cleaned display name (all-caps names converted to Title Case with Mc- prefix handling).' },
+                    { name: 'a', type: 'Number', description: 'Surface area in km² (compact rounded).' },
+                    { name: 'RES_NAME', type: 'String', description: 'GDW reservoir name (retained on GDW polygons not slimmed by T1–T3 match).' },
+                    { name: 'DAM_NAME', type: 'String', description: 'GDW dam name (retained on non-slimmed GDW polygons).' },
+                    { name: 'CAP_MCM', type: 'Number', description: 'Storage capacity in MCM (retained on non-slimmed GDW polygons).' },
+                    { name: 'AREA_SKM', type: 'Number', description: 'Surface area in km² (retained on non-slimmed GDW polygons).' },
+                    { name: 'DAM_HGT_M', type: 'Number', description: 'Dam height in meters (retained on non-slimmed GDW polygons).' }
+                ],
+                rules: [
+                    { rule: 'GDW Reservoirs', detail: 'All GDW reservoir polygons are kept regardless of area so T4 dams retain their polygons.' },
+                    { rule: 'HydroLAKES Area Cutoff', detail: 'Default: > 1.0 km² south of 49°N; > 7.0 km² north of 49°N.' },
+                    { rule: 'minzoom: z2', detail: 'Area >= 250 km² OR storage >= 5,000 MCM' },
+                    { rule: 'minzoom: z4', detail: 'Area >= 50 km² OR storage >= 500 MCM' },
+                    { rule: 'minzoom: z6', detail: 'Area >= 10 km² OR storage >= 100 MCM OR matched to a T1–T3 dam' },
+                    { rule: 'minzoom: z7', detail: 'Area >= 2 km²' },
+                    { rule: 'minzoom: z8', detail: 'All remaining smaller GDW reservoirs and eligible lakes' }
+                ],
+                notes: [
+                    'Matched T1–T3 GDW reservoirs use a slim attribute schema (t, GDW_ID, n, a) to keep the archive under GitHub\'s 100 MB limit.',
+                    'HydroLAKES Lake_type = 3 (natural lakes with regulating dams) are preserved as natural lakes (t = 0).'
+                ]
+            },
+            {
+                id: 'overlay-waterfalls',
+                category: 'Overlays',
+                title: 'Waterfalls',
+                status: 'Active',
+                format: 'JS Data (waterfalls_data.js)',
+                summary: 'Global geotagged waterfalls queried from Wikidata (wd:Q34038 and subclasses) with multilingual Wikipedia fallback (en, es, pt, fr), redirect/duplicate cleanup, and R-tree snapping to the stream network.',
+                meta: {
+                    'Output File': 'waterfalls_data.js (window.WATERFALLS_DATA)',
+                    'Generator Script': 'EXPORT_waterfalls.py',
+                    'Cache / Config': 'waterfalls_wiki_cache.json • waterfalls_build_config.json',
+                    'Primary Source': 'Wikidata SPARQL (wd:Q34038 + subclasses) & optional enwiki Category:Waterfalls sweep',
+                    'Languages': 'English-first with es / pt / fr fallback',
+                    'Coordinate Precision': '4 decimal places (~11 m at equator)',
+                    'Stream Join': 'Nearest stream R-tree snap (3.5 km default radius; 250 m tie-break by DIS_AV_CMS & UPLAND_SKM)'
+                },
+                attributes: [
+                    { name: 'lon', type: 'Number', description: 'Longitude in decimal degrees (rounded to 4 decimals).' },
+                    { name: 'lat', type: 'Number', description: 'Latitude in decimal degrees (rounded to 4 decimals).' },
+                    { name: 'name', type: 'String', description: 'Display name (English label, local label fallback, or article title).' },
+                    { name: 'country', type: 'String', description: 'Country name(s) from Wikidata P17 (joined with " / " if transboundary).' },
+                    { name: 'height_m', type: 'Number | null', description: 'Waterfall height in meters from Wikidata P2048 (0.5–1,500 m).' },
+                    { name: 'sitelinks', type: 'Integer', description: 'Wikidata sitelink count used for prominence ranking and tiering.' },
+                    { name: 'wiki_slug', type: 'String', description: 'Wikipedia slug (bare for en, or es:/pt:/fr: prefix for fallback languages).' },
+                    { name: 'type', type: 'String', description: 'Optional waterfall subtype label(s) from Wikidata P31 (up to 2, cleaned).' },
+                    { name: 'ws', type: 'Array | null', description: 'Linked stream reach array: [min_w, max_w, up, dis] (watershed bounds, upland km², discharge m³/s).' },
+                    { name: 'tier', type: 'Integer (1–3)', description: 'Zoom visibility tier (T1: z1–z3, T2: z4–z5, T3: z6+).' }
+                ],
+                rules: [
+                    { rule: 'Tier 1 (z1–z3 Global)', detail: 'dis >= 500 m³/s OR up >= 50,000 km² OR sitelinks >= 15 OR height_m >= 250 m' },
+                    { rule: 'Tier 2 (z4–z5 Regional)', detail: 'dis >= 100 m³/s OR up >= 10,000 km² OR sitelinks >= 8 OR height_m >= 100 m' },
+                    { rule: 'Tier 3 (z6+ Local)', detail: 'All remaining geotagged waterfalls' },
+                    { rule: 'Redirect / Duplicate Filter', detail: 'Resolves MediaWiki redirects per language; drops missing links, disambiguation pages, list/overview pages, section redirects, and duplicate targets.' }
+                ],
+                notes: [
+                    'Manual edits and exclusions are locked in waterfalls_wiki_cache.json and preserved across rebuilds.',
+                    'Stream snap uses wsFields = ["min_w", "max_w", "up", "dis"] and breaks <=250 m ties by higher discharge, then upland area.'
+                ]
+            },
+            {
+                id: 'overlay-airports',
+                category: 'Overlays',
+                title: 'Airports & Flight Routes',
+                status: 'Active',
+                format: 'JS Data (2 Files)',
+                summary: 'Global active airport network and undirected route corridors from OpenFlights enriched with OurAirports Wikipedia links, plus an optional companion file of extra Wikipedia-linked airports.',
+                tiers: [
+                    {
+                        id: 'active',
+                        label: 'Active IATA Airports & Routes',
+                        format: 'airportflights_data.js',
+                        summary: 'OpenFlights airports with active scheduled routes and deduplicated undirected city-pair corridors.',
+                        meta: {
+                            'Output File': 'airportflights_data.js (window.OPENFLIGHTS_DATA)',
+                            'Generator Script': 'EXPORT_airportflights.py',
+                            'Cache File': 'airports_wiki_cache.json',
+                            'Primary Sources': 'OpenFlights (airports.dat & routes.dat) + OurAirports (airports.csv)',
+                            'Coordinate Precision': '4 decimal places (~11 m at equator)',
+                            'Record Key': '3-letter IATA code'
+                        },
+                        attributes: [
+                            { name: '[0] lon', type: 'Number', description: 'Airport longitude in decimal degrees (rounded to 4 decimals).' },
+                            { name: '[1] lat', type: 'Number', description: 'Airport latitude in decimal degrees (rounded to 4 decimals).' },
+                            { name: '[2] name', type: 'String', description: 'Airport name from OpenFlights.' },
+                            { name: '[3] city', type: 'String', description: 'City served by the airport.' },
+                            { name: '[4] country', type: 'String', description: 'Country name.' },
+                            { name: '[5] dest_count', type: 'Integer', description: 'Count of unique non-stop destination airports (undirected corridors).' },
+                            { name: '[6] wiki_slug', type: 'String', description: 'English Wikipedia article slug matched via OurAirports IATA/ICAO join or manual override.' },
+                            { name: 'routes[]', type: 'Array', description: 'Undirected corridor array: [src_iata, dst_iata, airline_count], sorted by airline count descending.' }
+                        ],
+                        rules: [
+                            { rule: 'Active Filter', detail: 'Only airports with 3-letter IATA codes, valid coordinates, and >= 1 scheduled route are included.' },
+                            { rule: 'Corridor Deduplication', detail: 'Pairs (src, dst) are normalized alphabetically so A–B and B–A count as one corridor.' },
+                            { rule: 'Wikipedia Priority', detail: 'OurAirports match prioritizes large > medium > small > seaplane > heliport, then scheduled_service = yes.' }
+                        ],
+                        notes: [
+                            'Manual Wikipedia link overrides are saved in airports_wiki_cache.json and protected from rebuilds.'
+                        ]
+                    },
+                    {
+                        id: 'extra',
+                        label: 'Extra Wikipedia Airports',
+                        format: 'airportflights_minordata.js',
+                        summary: 'Optional companion dataset of OurAirports entries that have English Wikipedia links and are not already in airportflights_data.js.',
+                        meta: {
+                            'Output File': 'airportflights_minordata.js (window.WIKI_AIRPORTS_DATA)',
+                            'Generator Script': 'EXPORT_airportflights.py',
+                            'Primary Sources': 'OurAirports (airports.csv & countries.csv)',
+                            'Deduplication': 'Excludes airports matching OpenFlights IATA, ICAO, ident, gps_code, or wiki_slug; deduped by slug',
+                            'Record Key': 'Unique OurAirports ident'
+                        },
+                        attributes: [
+                            { name: 'lon', type: 'Number', description: 'Longitude in decimal degrees (rounded to 4 decimals).' },
+                            { name: 'lat', type: 'Number', description: 'Latitude in decimal degrees (rounded to 4 decimals).' },
+                            { name: 'name', type: 'String', description: 'Airport name from OurAirports.' },
+                            { name: 'city', type: 'String', description: 'Municipality name.' },
+                            { name: 'country', type: 'String', description: 'Full country name resolved via OurAirports countries.csv (ISO fallback).' },
+                            { name: 'type', type: 'String', description: 'OurAirports facility type (e.g., large_airport, medium_airport, small_airport, seaplane_base).' },
+                            { name: 'iata', type: 'String', description: '3-letter IATA code (blank if absent).' },
+                            { name: 'icao', type: 'String', description: '4-letter ICAO code (blank if absent).' },
+                            { name: 'wiki_slug', type: 'String', description: 'English Wikipedia article slug.' }
+                        ],
+                        rules: [
+                            { rule: 'Default Exclusions', detail: 'Closed airports and heliports/balloonports are excluded unless toggled on in the builder GUI.' },
+                            { rule: 'Sorting', detail: 'Ordered by facility priority, scheduled service flag, presence of IATA/ICAO codes, then ident.' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'overlay-satellites',
+                category: 'Overlays',
+                title: 'Satellites',
+                status: 'Active',
+                format: 'JS Data (satellites_data.js)',
+                summary: 'Deduplicated NORAD General Perturbations (GP) Two-Line Element (TLE) orbital catalog downloaded from CelesTrak for offline real-time SGP4 propagation in the browser.',
+                meta: {
+                    'Output File': 'satellites_data.js (window.SATELLITES_DATA)',
+                    'Generator Script': 'EXPORT_satellites.py',
+                    'Primary Source': 'CelesTrak NORAD GP TLEs (https://celestrak.org/NORAD/elements/gp.php)',
+                    'Propagation': 'Client-side SGP4 via satellites.js / satellite.js (offline)',
+                    'Deduplication': 'Unique NORAD ID kept in priority group order',
+                    'Snapshot Freshness': 'LEO: ~1–2 weeks (atmospheric drag) • MEO/GEO: months'
+                },
+                attributes: [
+                    { name: '[0] norad_id', type: 'String', description: '5-character NORAD catalog number parsed from TLE line 1 (columns 3–7).' },
+                    { name: '[1] name', type: 'String', description: 'Satellite common name from TLE header line.' },
+                    { name: '[2] group_key', type: 'String', description: 'Constellation/group key (stations, weather, gps-ops, galileo, glo-ops, beidou, resource, qzss, navic).' },
+                    { name: '[3] tle_line1', type: 'String', description: 'Standardized 69-character TLE line 1 (epoch, drag, element set metadata).' },
+                    { name: '[4] tle_line2', type: 'String', description: 'Standardized 69-character TLE line 2 (inclination, eccentricity, mean motion, orbital angles).' }
+                ],
+                rules: [
+                    { rule: 'stations', detail: 'Space Stations (ISS, Tiangong) — LEO (~400 km) — all kept' },
+                    { rule: 'weather', detail: 'Weather (NOAA, GOES) — Polar LEO & GEO — evenly sampled up to 80' },
+                    { rule: 'gps-ops', detail: 'GPS (USA) — MEO (~20,200 km) — all kept' },
+                    { rule: 'galileo', detail: 'Galileo (EU) — MEO (~23,222 km) — all kept' },
+                    { rule: 'glo-ops', detail: 'GLONASS (Russia) — MEO (~19,100 km) — all kept' },
+                    { rule: 'beidou', detail: 'BeiDou (China) — MEO / IGSO / GEO — all kept' },
+                    { rule: 'resource', detail: 'Earth Observation — Sun-sync LEO — evenly sampled up to 100' },
+                    { rule: 'qzss / navic', detail: 'Regional GNSS extracted from CelesTrak "gnss" catalog by name tokens (QZS-/MICHIBIKI, IRNSS/NAVIC)' }
+                ],
+                notes: [
+                    'Top-level payload includes generatedAt (UTC snapshot timestamp) and a groups label dictionary.',
+                    'Downloads pause 5 seconds between CelesTrak group requests to respect rate limits.'
+                ]
+            }
+        ];
+
+        // ---------------------------------------------------------------------
+        // Rendering Logic
+        // ---------------------------------------------------------------------
+        const state = {
+            category: 'Base Layers',
+            query: ''
+        };
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        function getCategories() {
+            const seen = new Set();
+            const list = [];
+            for (const item of LAYER_METADATA) {
+                if (!seen.has(item.category)) {
+                    seen.add(item.category);
+                    list.push(item.category);
+                }
+            }
+            return list;
+        }
+
+        function buildNavBox() {
+            const row1 = document.getElementById('nav-row-primary');
+            const row2 = document.getElementById('nav-row-overlays');
+
+            const baseLinks = LAYER_METADATA
+                .filter((l) => l.category === 'Base Layers')
+                .map((l) => `<a class="jump-link" href="#${escapeHtml(l.id)}" data-target-id="${escapeHtml(l.id)}" data-target-cat="Base Layers">${escapeHtml(l.title)}</a>`)
+                .join('');
+
+            const overlayLinks = LAYER_METADATA
+                .filter((l) => l.category === 'Overlays')
+                .map((l) => `<a class="jump-link" href="#${escapeHtml(l.id)}" data-target-id="${escapeHtml(l.id)}" data-target-cat="Overlays">${escapeHtml(l.title)}</a>`)
+                .join('');
+
+            const baseActive = state.category === 'Base Layers' ? 'active' : '';
+            const ovActive = state.category === 'Overlays' ? 'active' : '';
+
+            row1.innerHTML = `
+                <button type="button" class="pill ${baseActive}" data-cat="Base Layers">Base Layers</button>
+                ${baseLinks}
+            `;
+
+            row2.innerHTML = `
+                <button type="button" class="pill ${ovActive}" data-cat="Overlays">Overlays</button>
+                ${overlayLinks}
+            `;
+
+            document.querySelectorAll('.toc-nav-box .pill').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.category = btn.dataset.cat;
+                    buildNavBox();
+                    applyFilters();
+                });
+            });
+
+            // Auto-switch view to Base Layers or Overlays before scrolling to the selected layer
+            document.querySelectorAll('.toc-nav-box .jump-link').forEach((link) => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetCat = link.dataset.targetCat;
+                    const targetId = link.dataset.targetId;
+                    if (state.category !== targetCat) {
+                        state.category = targetCat;
+                        buildNavBox();
+                        applyFilters();
+                    }
+                    const el = document.getElementById(targetId);
+                    if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            });
+        }
+
+        function renderMetaGrid(meta) {
+            if (!meta) return '';
+            const items = Object.entries(meta).map(([k, v]) => `
+                <div class="meta-item">
+                    <dt>${escapeHtml(k)}</dt>
+                    <dd>${escapeHtml(v)}</dd>
+                </div>
+            `).join('');
+            return `<dl class="meta-grid">${items}</dl>`;
+        }
+
+        function renderAttributesToggle(attributes, targetId) {
+            if (!Array.isArray(attributes) || !attributes.length) return '';
+            return `
+                <div class="fields-toggle-row">
+                    <button type="button" class="fields-toggle-btn" data-toggle-target="${escapeHtml(targetId)}" aria-expanded="false">
+                        Show field descriptions (${attributes.length})
+                    </button>
+                    <div id="${escapeHtml(targetId)}" class="fields-container hidden">
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width:160px;">Field</th>
+                                        <th style="width:130px;">Type</th>
+                                        <th>Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${attributes.map((a) => `
+                                        <tr>
+                                            <td><code>${escapeHtml(a.name)}</code></td>
+                                            <td>${escapeHtml(a.type)}</td>
+                                            <td>${escapeHtml(a.description)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderRulesTable(rules) {
+            if (!Array.isArray(rules) || !rules.length) return '';
+            return `
+                <div class="sub-heading">Filtering, Tiering &amp; Visibility Rules</div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:220px;">Rule</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rules.map((r) => `
+                                <tr>
+                                    <td><strong>${escapeHtml(r.rule)}</strong></td>
+                                    <td>${escapeHtml(r.detail)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function renderNotes(notes) {
+            if (!Array.isArray(notes) || !notes.length) return '';
+            return `
+                <div class="sub-heading">Notes</div>
+                <ul class="notes-list">
+                    ${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}
+                </ul>
+            `;
+        }
+
+        function renderCard(layer) {
+            const isActive = (layer.status || 'Active').toLowerCase() === 'active';
+            const statusClass = isActive ? 'badge-status-active' : 'badge-status-stub';
+            const searchBlob = JSON.stringify(layer).toLowerCase();
+
+            let innerContent = '';
+
+            if (Array.isArray(layer.tiers) && layer.tiers.length) {
+                const tierButtons = layer.tiers.map((t, idx) => `
+                    <button type="button" class="tier-btn ${idx === 0 ? 'active' : ''}"
+                        data-tier-group="${escapeHtml(layer.id)}"
+                        data-tier-target="${escapeHtml(layer.id)}-${escapeHtml(t.id)}">
+                        ${escapeHtml(t.label)}
+                    </button>
+                `).join('');
+
+                const tierPanels = layer.tiers.map((t, idx) => `
+                    <div id="${escapeHtml(layer.id)}-${escapeHtml(t.id)}"
+                        class="tier-panel ${idx === 0 ? '' : 'hidden'}"
+                        data-tier-panel-group="${escapeHtml(layer.id)}">
+                        <p class="layer-summary" style="margin-bottom:8px;">
+                            <strong>${escapeHtml(t.label)}</strong> (<code>${escapeHtml(t.format)}</code>) — ${escapeHtml(t.summary)}
+                        </p>
+                        ${renderMetaGrid(t.meta)}
+                        ${renderAttributesToggle(t.attributes, `fields-${layer.id}-${t.id}`)}
+                        ${renderRulesTable(t.rules)}
+                        ${renderNotes(t.notes)}
+                    </div>
+                `).join('');
+
+                innerContent = `
+                    <div class="tier-toggle-bar" role="tablist" aria-label="${escapeHtml(layer.title)} groups">
+                        ${tierButtons}
+                    </div>
+                    ${tierPanels}
+                `;
+            } else {
+                innerContent = `
+                    ${renderMetaGrid(layer.meta)}
+                    ${renderAttributesToggle(layer.attributes, `fields-${layer.id}`)}
+                    ${renderRulesTable(layer.rules)}
+                    ${renderNotes(layer.notes)}
+                `;
+            }
+
+            return `
+                <article class="layer-card" id="${escapeHtml(layer.id)}" data-cat="${escapeHtml(layer.category)}" data-search="${escapeHtml(searchBlob)}">
+                    <div class="layer-top">
+                        <div class="layer-title-group">
+                            <h3>${escapeHtml(layer.title)}</h3>
+                            <p class="layer-summary">${escapeHtml(layer.summary)}</p>
+                        </div>
+                        <div class="badges">
+                            <span class="badge badge-format">${escapeHtml(layer.format)}</span>
+                            <span class="badge ${statusClass}">${escapeHtml(layer.status || 'Active')}</span>
+                        </div>
+                    </div>
+                    ${innerContent}
+                </article>
+            `;
+        }
+
+        function renderAllSections() {
+            const root = document.getElementById('metadata-root');
+            const cats = getCategories();
+            root.innerHTML = cats.map((cat) => {
+                const items = LAYER_METADATA.filter((l) => l.category === cat);
+                return `
+                    <section class="category-section" data-section-cat="${escapeHtml(cat)}">
+                        <div class="category-header">
+                            <h2>${escapeHtml(cat)}</h2>
+                            <span class="category-count" data-count-for="${escapeHtml(cat)}">${items.length} layer${items.length === 1 ? '' : 's'}</span>
+                        </div>
+                        ${items.map(renderCard).join('')}
+                    </section>
+                `;
+            }).join('');
+
+            // Wire up collapsible field description toggles
+            root.querySelectorAll('.fields-toggle-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const target = document.getElementById(btn.dataset.toggleTarget);
+                    if (!target) return;
+                    const isHidden = target.classList.toggle('hidden');
+                    btn.setAttribute('aria-expanded', String(!isHidden));
+                    const countMatch = btn.textContent.match(/\(\d+\)/);
+                    const countText = countMatch ? ` ${countMatch[0]}` : '';
+                    btn.textContent = isHidden
+                        ? `Show field descriptions${countText}`
+                        : `Hide field descriptions${countText}`;
+                });
+            });
+
+            // Wire up tier / sub-dataset toggle buttons
+            root.querySelectorAll('.tier-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const group = btn.dataset.tierGroup;
+                    const targetId = btn.dataset.tierTarget;
+
+                    root.querySelectorAll(`.tier-btn[data-tier-group="${group}"]`).forEach((b) => {
+                        b.classList.toggle('active', b === btn);
+                    });
+                    root.querySelectorAll(`.tier-panel[data-tier-panel-group="${group}"]`).forEach((panel) => {
+                        panel.classList.toggle('hidden', panel.id !== targetId);
+                    });
+                });
+            });
+        }
+
+        function applyFilters() {
+            const q = state.query.trim().toLowerCase();
+            let totalVisible = 0;
+
+            document.querySelectorAll('.category-section').forEach((section) => {
+                const secCat = section.dataset.sectionCat;
+                let secVisible = 0;
+
+                section.querySelectorAll('.layer-card').forEach((card) => {
+                    const catOk = card.dataset.cat === state.category;
+                    const qOk = !q || card.dataset.search.includes(q);
+                    const show = catOk && qOk;
+                    card.classList.toggle('hidden', !show);
+                    if (show) {
+                        secVisible++;
+                        totalVisible++;
+                    }
+                });
+
+                section.style.display = secVisible > 0 ? '' : 'none';
+                const cntEl = section.querySelector(`[data-count-for="${secCat}"]`);
+                if (cntEl) cntEl.textContent = `${secVisible} layer${secVisible === 1 ? '' : 's'}`;
+            });
+
+            document.getElementById('empty-state').style.display = totalVisible === 0 ? 'block' : 'none';
+        }
+
+        document.getElementById('meta-search').addEventListener('input', (e) => {
+            state.query = e.target.value;
+            applyFilters();
+        });
+
+        document.getElementById('last-updated').textContent = 'Metadata • Edit LAYER_METADATA to expand';
+
+        buildNavBox();
+        renderAllSections();
+        applyFilters();
+if (window.self !== window.top) {
+    document.querySelector('.btn-back')?.remove();
+}
+    </script>
+</body>
+</html>

@@ -549,6 +549,7 @@ def inspect_gdw_db(db_path):
                 'catch_skm': _find_col(col_map, ('catch_skm',)),
                 'year_dam': _find_col(col_map, ('year_dam', 'year')),
                 'year_txt': _find_col(col_map, ('year_txt',)),
+                'url': _find_col(col_map, ('url', 'wiki_url', 'link')),
                 'long_riv': _find_col(col_map, ('long_riv', 'long_dd', 'lon', 'longitude')),
                 'lat_riv': _find_col(col_map, ('lat_riv', 'lat_dd', 'lat', 'latitude')),
                 'hyriv_id': _find_col(col_map, ('hyriv_id', 'hyrivid', 'reach_id')),
@@ -576,7 +577,7 @@ def load_gdw_barriers(gdw_path, min_cap_mcm=100.0, min_height_m=50.0, include_t4
     col_names = [
         'gdw_id', 'dam_name', 'res_name', 'river', 'country', 'sec_cntry',
         'cap_mcm', 'dam_hgt_m', 'area_skm', 'dis_avg_ls', 'catch_skm',
-        'year_dam', 'year_txt', 'long_riv', 'lat_riv', 'hyriv_id',
+        'year_dam', 'year_txt', 'url', 'long_riv', 'lat_riv', 'hyriv_id',
     ]
     sel_parts = [f't."{c[k]}"' if c[k] else 'NULL' for k in col_names]
     sel_parts.append(f't."{meta["geom_col"]}"' if meta['geom_col'] else 'NULL')
@@ -616,7 +617,7 @@ def load_gdw_barriers(gdw_path, min_cap_mcm=100.0, min_height_m=50.0, include_t4
         (
             raw_id, raw_dname, raw_rname, raw_river, raw_ctry, raw_sec_ctry,
             raw_cap, raw_hgt, raw_area, raw_dis_ls, raw_catch,
-            raw_yr, raw_yr_txt, raw_lon, raw_lat, raw_hyriv, geom_blob,
+            raw_yr, raw_yr_txt, raw_url, raw_lon, raw_lat, raw_hyriv, geom_blob,
         ) = row
 
         try:
@@ -657,6 +658,7 @@ def load_gdw_barriers(gdw_path, min_cap_mcm=100.0, min_height_m=50.0, include_t4
         dam_name = clean_gdw_str(raw_dname)
         res_name = clean_gdw_str(raw_rname)
         river = clean_gdw_str(raw_river)
+        url = clean_gdw_str(raw_url)
 
         ctry = clean_gdw_str(raw_ctry)
         sec_ctry = clean_gdw_str(raw_sec_ctry)
@@ -694,6 +696,7 @@ def load_gdw_barriers(gdw_path, min_cap_mcm=100.0, min_height_m=50.0, include_t4
             'cap_mcm': cap_mcm,
             'area_skm': area_skm,
             'year': year,
+            'url': url,
             'sitelinks': 0,
             'wiki_slug': '',
             'lang': 'en',
@@ -1353,7 +1356,9 @@ def export_t4_pmtiles(t4_dams, out_dir, log_fn=print):
             if d.get('area_skm') is not None:
                 props['a'] = d['area_skm']
             if d.get('year') is not None:
-                props['y'] = d['year']
+                props['YEAR_DAM'] = d['year']
+            if d.get('url'):
+                props['URL'] = d['url']
 
             ws = normalize_stream_ws(d.get('ws'))
             if ws:
@@ -1459,7 +1464,7 @@ def apply_cache_overrides(dams, cache):
 def build_export_payload(dams, cfg):
     fields = [
         'lon', 'lat', 'name', 'country', 'height_m', 'capacity_mw',
-        'cap_mcm', 'area_skm', 'year', 'sitelinks', 'wiki_slug', 'gdw_id', 'ws', 'tier',
+        'cap_mcm', 'area_skm', 'year_dam', 'sitelinks', 'url', 'wiki_slug', 'gdw_id', 'ws', 'tier',
     ]
 
     candidates = []
@@ -1496,6 +1501,7 @@ def build_export_payload(dams, cfg):
             d.get('area_skm', None),
             d.get('year', None),
             int(d.get('sitelinks') or 0),
+            d.get('url', ''),
             d.get('wiki_slug', ''),
             d.get('gdw_id', None),
             ws,

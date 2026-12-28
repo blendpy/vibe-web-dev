@@ -2343,6 +2343,7 @@
         if (damMeta.year !== null && damMeta.year !== undefined && Number(damMeta.year) > 0) {
             parts.push(`Built: <b class="font-mono-code">${Math.round(Number(damMeta.year))}</b>`);
         }
+
         if (damMeta.hasStream) {
             const dis = Number(damMeta.dischargeCms);
             const up = Number(damMeta.uplandSkm);
@@ -2362,6 +2363,18 @@
             ? `<span class="px-1 py-0.5 rounded bg-teal-600 text-white font-mono-code text-[9px] font-bold uppercase shrink-0">${escapeHtml(lang)}</span>`
             : '';
 
+        const rawUrl = String(damMeta.url || damMeta.URL || '').trim();
+        const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+        const urlHtml = safeUrl
+            ? `<div class="pt-0.5">
+                    <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-700 hover:text-sky-900 hover:underline break-all">
+                        Source link
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                    </a>
+               </div>`
+            : '';
+
         return `
             <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/90 text-[11px] text-slate-900 space-y-0.5">
                 <div class="flex items-center gap-1.5 font-medium flex-wrap">
@@ -2371,8 +2384,10 @@
                     ${langBadge}
                 </div>
                 ${subParts.length ? `<div class="text-[10px] text-slate-600">${escapeHtml(subParts.join(' · '))}</div>` : ''}
+                ${urlHtml}
             </div>
         `;
+
     }
 
 

@@ -334,9 +334,19 @@
 
     function getWaterAnchorId() {
         if (typeof map === 'undefined' || !map) return undefined;
-        if (map.getLayer('streams-base-t1')) return 'streams-base-t1';
-        return getWatershedAnchorId();
+        const markerAnchor = getFirstExistingLayerId([
+            LYR_WF_SELECTED,
+            LYR_DAM_SELECTED,
+            LYR_DAM_T4,
+            LYR_WF,
+            LYR_DAM,
+            LYR_DAM_T4_LABELS,
+            LYR_WF_LABELS,
+            LYR_DAM_LABELS
+        ]);
+        return markerAnchor || getWatershedAnchorId();
     }
+
 
     function getFirstExistingLayerId(ids) {
         if (typeof map === 'undefined' || !map) return undefined;
@@ -803,6 +813,7 @@
                     }
                 }, beforeId);
             }
+
 
             if (!map.getLayer(LYR_WATER_SELECTED_OUTLINE)) {
                 map.addLayer({
@@ -1801,6 +1812,10 @@
             if (map.getLayer(LYR_DAM_T4)) map.setLayoutProperty(LYR_DAM_T4, 'visibility', showT4 ? 'visible' : 'none');
             if (map.getLayer(LYR_DAM_T4_LABELS)) map.setLayoutProperty(LYR_DAM_T4_LABELS, 'visibility', showDamLabels ? 'visible' : 'none');
         }
+
+       
+
+
     }
 
     /*********************************************************************
@@ -2530,7 +2545,7 @@
         }
     }
 
-    function selectNaturalLake(waterHit, lngLat) {
+    function selectNaturalLake(waterHit, lngLat, clickPoint) {
         const { name, areaSkm } = waterHit;
         const displayName = name || 'Unnamed Lake';
 
@@ -2538,10 +2553,41 @@
         setSelectedDamMarker(null);
         setSelectedLakeHighlight(waterHit);
 
+        // Find the closest stream line to build the watershed when no dam matches
+        const streamHit = clickPoint
+            ? (findNearestStream(clickPoint, CLICK_TOLERANCE_PX * 3) ||
+               findNearestStream(clickPoint, 160))
+            : null;
+
+        let minW = 0;
+        let maxW = 0;
+        let upSkm = 0;
+        let l5 = null;
+        let l7 = null;
+        let l11 = null;
+
+        if (streamHit) {
+            const props = streamHit.feat.properties || {};
+            minW = Number(props.min_w) || 0;
+            maxW = Number(props.max_w) || 0;
+            upSkm = Number(props.up) || 0;
+
+            const lookupPoint = streamHit.snapPoint;
+            ({ l5, l7, l11 } = findBasinsAtPoint(lookupPoint));
+            if ((!l5 || !l7 || !l11) && clickPoint) {
+                const raw = findBasinsAtPoint(clickPoint);
+                if (!l5) l5 = raw.l5;
+                if (!l7) l7 = raw.l7;
+                if (!l11) l11 = raw.l11;
+            }
+        }
+
+        const hasStream = minW > 0 && maxW > 0;
+
         state.lastClicked = {
-            min_w: 0,
-            max_w: 0,
-            up: 0,
+            min_w: minW,
+            max_w: maxW,
+            up: upSkm,
             dis: 0,
             capacity_mw: 0,
             cap_mcm: 0,
@@ -2549,14 +2595,15 @@
             gdw_id: null,
             tier: null,
             sourceLabel: displayName,
-            l5: null,
-            l7: null,
-            l11: null,
+            l5,
+            l7,
+            l11,
             featureKind: 'lake',
-            isPointFeature: true,
+            isPointFeature: !hasStream,
             clickedBasinDirectly: false,
             usedL11Fallback: false,
-            basinStatus: ''
+            basinStatus: '',
+            hintText: hasStream ? 'Closest stream' : 'No nearby stream'
         };
         applySelectionFilters();
 
@@ -2570,6 +2617,7 @@
             });
         }
     }
+
 
     /*********************************************************************
      * 8. MAP EVENTS & UI WIRING
@@ -2647,7 +2695,7 @@
                     selectUnmatchedReservoir(waterHit, e.lngLat);
                     return;
                 }
-                selectNaturalLake(waterHit, e.lngLat);
+                selectNaturalLake(waterHit, e.lngLat, e.point);
                 return;
             }
 

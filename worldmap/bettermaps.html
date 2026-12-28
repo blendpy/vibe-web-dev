@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Better Maps Directory — Global GIS Flow Map</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --surface-alt: #f1f5f9;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text: #0f172a;
+            --text-muted: #475569;
+            --text-subtle: #64748b;
+            --accent: #0284c7;
+            --accent-hover: #0369a1;
+            --accent-soft: #e0f2fe;
+            --amber-soft: #fffbeb;
+            --amber-border: #fde68a;
+            --amber-star: #f59e0b;
+            --us-bg: #dbeafe;
+            --us-text: #1e40af;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+            --shadow-hover: 0 8px 18px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 20px 20px 56px;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 18px;
+        }
+
+        .title-block h1 {
+            margin: 0 0 4px;
+            font-size: 1.55rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .count-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent-hover);
+            border: 1px solid #bae6fd;
+        }
+
+        .title-block p {
+            margin: 0;
+            font-size: 0.88rem;
+            color: var(--text-muted);
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            box-shadow: var(--shadow);
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .btn-back:hover {
+            background: var(--surface-alt);
+            border-color: var(--accent);
+            color: var(--accent-hover);
+        }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .search-input {
+            flex: 1 1 240px;
+            max-width: 380px;
+            padding: 8px 12px;
+            font-size: 0.86rem;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+        }
+
+        .sort-select {
+            padding: 8px 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            color: var(--text);
+            cursor: pointer;
+            outline: none;
+        }
+
+        .sort-select:focus {
+            border-color: var(--accent);
+        }
+
+        .us-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-strong);
+            background: var(--surface);
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .us-toggle input {
+            accent-color: var(--accent);
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+        }
+
+        /* Category Filter Grid (2 even rows of 6 on desktop) */
+        .cat-bar {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 8px;
+            padding: 12px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .cat-bar {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 560px) {
+            .cat-bar {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .cat-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 7px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--surface-alt);
+            color: var(--text-muted);
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        .cat-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent-hover);
+            background: var(--accent-soft);
+        }
+
+        .cat-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .cat-btn-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cat-btn-count {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.7rem;
+            opacity: 0.8;
+            flex-shrink: 0;
+        }
+
+        /* Site Cards Grid */
+        .site-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        @media (max-width: 920px) {
+            .site-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 600px) {
+            .site-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .site-card {
+            position: relative;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: var(--shadow);
+            transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+            cursor: pointer;
+        }
+
+        .site-card:hover {
+            border-color: var(--accent);
+            box-shadow: var(--shadow-hover);
+            transform: translateY(-1px);
+        }
+
+        .card-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .site-link {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--text);
+            text-decoration: none;
+            line-height: 1.3;
+        }
+
+        .site-link::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: var(--radius);
+        }
+
+        .site-card:hover .site-link {
+            color: var(--accent-hover);
+        }
+
+        .badges {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .stars {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: var(--amber-soft);
+            border: 1px solid var(--amber-border);
+            font-size: 0.68rem;
+            letter-spacing: 0.5px;
+            line-height: 1.2;
+        }
+
+        .star-on { color: var(--amber-star); }
+        .star-off { color: #e2e8f0; }
+
+        .us-badge {
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: var(--us-bg);
+            color: var(--us-text);
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .card-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 4px;
+            font-size: 0.72rem;
+            color: var(--text-subtle);
+        }
+
+        .card-host {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .card-desc {
+            margin: 8px 0 0;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+        .sublinks {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+        }
+
+        .sublink {
+            position: relative;
+            z-index: 2;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: var(--accent-soft);
+            color: var(--accent-hover);
+            border: 1px solid #bae6fd;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+
+        .sublink:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 40px 20px;
+            background: var(--surface);
+            border: 1px dashed var(--border-strong);
+            border-radius: var(--radius);
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        footer {
+            margin-top: 28px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            font-size: 0.78rem;
+            color: var(--text-subtle);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="title-block">
+                <h1>
+                    Better Maps Directory
+                    <span id="bm-result-count" class="count-badge"></span>
+                </h1>
+                <p>Curated global &amp; U.S. interactive map sites (all links open in a new tab).</p>
+            </div>
+            <a href="index.html" class="btn-back">&larr; Back to Map</a>
+        </header>
+
+        <div class="toolbar">
+            <input
+                type="search"
+                id="bm-search-input"
+                class="search-input"
+                placeholder="Filter maps (e.g., radar, trails, flights, NOAA)..."
+                aria-label="Filter maps"
+            />
+            <select id="bm-sort-select" class="sort-select" title="Sort map sites" aria-label="Sort map sites">
+                <option value="default">Sort: Default</option>
+                <option value="rating">Sort: Top Rated</option>
+                <option value="name">Sort: A–Z</option>
+            </select>
+            <label class="us-toggle">
+                <input type="checkbox" id="bm-us-only" />
+                <span>US Only</span>
+            </label>
+        </div>
+
+        <div id="bm-cat-bar" class="cat-bar" role="group" aria-label="Map categories"></div>
+
+        <main id="bm-site-grid" class="site-grid"></main>
+
+        <footer>
+            <span>Edit the <code>MAP_SITES</code> array in this file to add or update directory entries.</span>
+            <span>All external links open in a new tab.</span>
+        </footer>
+    </div>
+
+    <script>
+        'use strict';
+
+        // Hide "Back to Map" when opened inside the index.html modal iframe
+        if (window.self !== window.top) {
+            document.querySelector('.btn-back')?.remove();
+        }
+
+        // Allow Escape key inside the iframe to close the parent modal
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && window.self !== window.top) {
+                if (window.parent && typeof window.parent.closeBetterMapsModal === 'function') {
+                    window.parent.closeBetterMapsModal();
+                } else {
+                    window.parent.postMessage({ type: 'close-modal', modal: 'bettermaps' }, '*');
+                }
+            }
+        });
+
+        const CATEGORIES = [
+            { id: 'all',        label: 'All' },
+            { id: 'base',       label: 'Base Maps' },
+            { id: 'trails',     label: 'Trails' },
+            { id: 'weather',    label: 'Weather' },
+            { id: 'aviation',   label: 'Aviation & Sea' },
+            { id: 'terrain',    label: 'Terrain & Water' },
+            { id: 'hazards',    label: 'Hazards & Fires' },
+            { id: 'space',      label: 'Space' },
+            { id: 'infra',      label: 'Infrastructure' },
+            { id: 'data',       label: 'Data & Census' },
+            { id: 'realestate', label: 'Real Estate' },
+            { id: 'fun',        label: 'Audio & Puzzles' }
+        ];
+
+        const MAP_SITES = [
+            // --- BASE MAPS & ROUTING ---
+            {
+                name: 'Google Maps',
+                url: 'https://www.google.com/maps',
+                category: 'base',
+                rating: 5,
+                desc: 'Global street maps, Street View, live traffic, transit directions, and local business data.'
+            },
+            {
+                name: 'OpenStreetMap',
+                url: 'https://www.openstreetmap.org/',
+                category: 'base',
+                rating: 5,
+                desc: 'Open, community-built world map with detailed trails, buildings, and editable GIS vector data.'
+            },
+            {
+                name: 'Bing Maps',
+                url: 'https://www.bing.com/maps',
+                category: 'base',
+                rating: 5,
+                desc: 'Road and aerial maps featuring 45-degree Bird\'s Eye oblique imagery in major cities.'
+            },
+            {
+                name: 'HERE WeGo',
+                url: 'https://wego.here.com/',
+                category: 'base',
+                rating: 3,
+                desc: 'Clean global navigation map with turn-by-turn routing, traffic, and public transit layers.'
+            },
+            {
+                name: 'MapQuest',
+                url: 'https://www.mapquest.com/',
+                category: 'base',
+                rating: 2,
+                desc: 'Classic multi-stop route planner with fuel-cost estimates and points of interest.'
+            },
+
+            // --- TRAILS & CYCLING ---
+            {
+                name: 'AllTrails',
+                url: 'https://www.alltrails.com/',
+                category: 'trails',
+                rating: 4,
+                desc: 'Hiking, biking, and trail maps with elevation profiles, difficulty ratings, and user photos.'
+            },
+            {
+                name: 'Smappen',
+                url: 'https://www.smappen.com/app/',
+                category: 'trails',
+                rating: 4,
+                desc: 'Isochrone travel-time map showing everywhere reachable within a set drive, bike, or walk time.'
+            },
+            {
+                name: 'MapMyRide',
+                url: 'https://www.mapmyride.com/routes',
+                category: 'trails',
+                rating: 3,
+                desc: 'Cycling route finder and planner featuring community-mapped rides and climb profiles.'
+            },
+
+            // --- WEATHER & CLIMATE ---
+            {
+                name: 'Zoom Earth',
+                url: 'https://zoom.earth/',
+                category: 'weather',
+                rating: 4,
+                desc: 'Interactive live weather satellite, storm tracker, and forecast layers with date-selectable imagery.',
+                sublinks: [
+                    { label: 'Radar',            url: 'https://zoom.earth/maps/radar/' },
+                    { label: 'Wind',             url: 'https://zoom.earth/maps/wind/' },
+                    { label: 'Temperature',      url: 'https://zoom.earth/maps/temperature/' },
+                    { label: 'Humidity',         url: 'https://zoom.earth/maps/humidity/' },
+                    { label: 'Pressure',         url: 'https://zoom.earth/maps/pressure/' },
+                    { label: 'Precipitation',    url: 'https://zoom.earth/maps/precipitation/' },
+                    { label: 'Satellite Clouds', url: 'https://zoom.earth/maps/satellite/' }
+                ]
+            },
+            {
+                name: 'Windy',
+                url: 'https://www.windy.com/',
+                category: 'weather',
+                rating: 5,
+                desc: 'Animated wind, rain, wave, and multi-model forecast maps (ECMWF, GFS, NAM) with altitude sliders.'
+            },
+            {
+                name: 'earth.nullschool',
+                url: 'https://earth.nullschool.net/',
+                category: 'weather',
+                rating: 5,
+                desc: 'Animated 3D globe visualizing global wind streams, ocean currents, sea temperature, and particulates.'
+            },
+            {
+                name: 'Ventusky',
+                url: 'https://www.ventusky.com/',
+                category: 'weather',
+                rating: 4,
+                desc: 'Smooth animated weather model maps for wind, precipitation, fronts, snow cover, and air quality.'
+            },
+            {
+                name: 'LightningMaps.org',
+                url: 'https://www.lightningmaps.org/',
+                category: 'weather',
+                rating: 4,
+                desc: 'Real-time global lightning strike detections with expanding thunder-wave rings.'
+            },
+            {
+                name: 'NOAA Storm Prediction Center',
+                url: 'https://www.spc.noaa.gov/',
+                category: 'weather',
+                rating: 4,
+                usOnly: true,
+                desc: 'Official U.S. severe thunderstorm, tornado, hail, and fire-weather outlooks and watches.'
+            },
+            {
+                name: 'AccuWeather National Radar',
+                url: 'https://www.accuweather.com/en/us/national/weather-radar',
+                category: 'weather',
+                rating: 2,
+                usOnly: true,
+                desc: 'U.S. national Doppler radar with animated precipitation, storm tracks, and winter mix overlays.'
+            },
+
+            // --- AVIATION & MARITIME ---
+            {
+                name: 'Flightradar24',
+                url: 'https://www.flightradar24.com/',
+                category: 'aviation',
+                rating: 5,
+                desc: 'Live global aircraft tracker with flight paths, aircraft specs, airport boards, and playback.'
+            },
+            {
+                name: 'ADS-B Exchange',
+                url: 'https://globe.adsbexchange.com/',
+                category: 'aviation',
+                rating: 4,
+                desc: 'Unfiltered live ADS-B flight radar including military, general aviation, and private aircraft.'
+            },
+            {
+                name: 'GodsView AI (live map)',
+                url: 'https://godsviewai.com/',
+                category: 'aviation',
+                rating: 3,
+                desc: 'Live global tracking map combining real-time flights, ships, satellites, earthquakes, wildfires, weather, and public webcams (free tier is ad-supported).'
+            },
+            {
+                name: 'Argos Atlas (live map)',
+                url: 'https://argosatlas.com/map',
+                category: 'aviation',
+                rating: 3,
+                desc: 'Live global tracking map combining real-time flights, ships, satellites, earthquakes, wildfires, weather, and public webcams (free tier is ad-supported).'
+            },
+            {
+                name: 'CrashAtlas',
+                url: 'https://crashatlas.com/',
+                category: 'aviation',
+                rating: 3,
+                desc: 'Interactive map and searchable database of 18,500+ historical aviation accidents worldwide since 1908.'
+            },
+            {
+                name: 'Sky Incident Map',
+                url: 'https://www.skyincidentmap.com/',
+                category: 'aviation',
+                rating: 3,
+                desc: 'Global plane crash map covering 10,000+ aviation incidents since 1919 with investigation summaries.'
+            },
+            {
+                name: 'MarineTraffic',
+                url: 'https://www.marinetraffic.com/',
+                category: 'aviation',
+                rating: 4,
+                desc: 'Real-time AIS global ship tracker showing cargo vessels, tankers, ferries, ports, and vessel tracks.'
+            },
+
+            // --- TERRAIN, WATER & 3D ---
+            {
+                name: 'Global Watersheds (mghydro)',
+                url: 'https://mghydro.com/watersheds/',
+                category: 'terrain',
+                rating: 4,
+                desc: 'Click anywhere on Earth to delineate upstream watersheds, trace downstream river flow, and export GIS files.'
+            },
+            {
+                name: 'USGS National Map Viewer',
+                url: 'https://apps.nationalmap.gov/viewer/',
+                category: 'terrain',
+                rating: 4,
+                usOnly: true,
+                desc: 'Official USGS topographic, 3DEP LiDAR elevation, hydrography, and high-res basemap explorer.'
+            },
+            {
+                name: 'ShadeMap',
+                url: 'https://shademap.app/',
+                category: 'terrain',
+                rating: 4,
+                desc: 'Global sunlight and terrain/building shadow simulator for any date, time, and season.'
+            },
+            {
+                name: 'Cityweft 3D Showcase',
+                url: 'https://cityweft.com/#showcase',
+                category: 'terrain',
+                rating: 3,
+                desc: '3D city models combining terrain, surveyed building footprints, vegetation, and public GIS layers.'
+            },
+
+            // --- HAZARDS, FIRES & FLOODING ---
+            {
+                name: 'NASA FIRMS Fire Map',
+                url: 'https://firms.modaps.eosdis.nasa.gov/usfs/map',
+                category: 'hazards',
+                rating: 4,
+                usOnly: true,
+                desc: 'Near real-time MODIS and VIIRS satellite active fire and thermal anomaly detections with USFS layers.'
+            },
+            {
+                name: 'AirNow Fire & Smoke Map',
+                url: 'https://fire.airnow.gov/',
+                category: 'hazards',
+                rating: 4,
+                usOnly: true,
+                desc: 'U.S. wildfire locations, smoke plumes, and real-time EPA/AirNow particulate air-quality sensors.'
+            },
+            {
+                name: 'NOAA Office for Coastal Management',
+                url: 'https://coast.noaa.gov/',
+                category: 'hazards',
+                rating: 4,
+                usOnly: true,
+                desc: 'U.S. coastal flooding, sea-level rise scenarios, and coastal hazard mapping tools.',
+                sublinks: [
+                    { label: 'Coastal Portal',        url: 'https://coast.noaa.gov/' },
+                    { label: 'Sea Level Rise Viewer', url: 'https://coast.noaa.gov/slr/' }
+                ]
+            },
+            {
+                name: 'USGS Latest Earthquakes',
+                url: 'https://earthquake.usgs.gov/earthquakes/map/',
+                category: 'hazards',
+                rating: 5,
+                desc: 'Real-time global earthquake map with magnitude filters, tectonic plate boundaries, and ShakeMaps.'
+            },
+
+            // --- SPACE & EARTH OBSERVATION ---
+            {
+                name: 'CSIS Spaceports of the World',
+                url: 'https://aerospace.csis.org/data/spaceports-of-the-world/',
+                category: 'space',
+                rating: 3,
+                desc: 'Interactive map and dataset of orbital launch sites and spaceports around the globe.'
+            },
+            {
+                name: 'NASA Worldview',
+                url: 'https://worldview.earthdata.nasa.gov/',
+                category: 'space',
+                rating: 5,
+                desc: 'Browse full-resolution daily global NASA satellite imagery, aerosols, ice cover, and historical archives.'
+            },
+
+            // --- INFRASTRUCTURE & TELECOM ---
+            {
+                name: 'CellMapper',
+                url: 'https://www.cellmapper.net/',
+                category: 'infra',
+                rating: 4,
+                desc: 'Crowdsourced cellular tower locations, frequency bands, and 4G/5G signal coverage maps.'
+            },
+            {
+                name: 'Ubiquiti ISP Design Center',
+                url: 'https://ispdesign.ui.com/',
+                category: 'infra',
+                rating: 4,
+                usOnly: true,
+                desc: 'Wireless line-of-sight RF link planner with high-resolution U.S. LiDAR terrain and canopy overlays.'
+            },
+            {
+                name: 'OpenRailwayMap',
+                url: 'https://www.openrailwaymap.org/',
+                category: 'infra',
+                rating: 4,
+                desc: 'Detailed worldwide railway map showing tracks, gauges, electrification, max speeds, and signals.'
+            },
+            {
+                name: 'Submarine Cable Map',
+                url: 'https://www.submarinecablemap.com/',
+                category: 'infra',
+                rating: 4,
+                desc: 'TeleGeography\'s interactive map of undersea fiber-optic cables and landing stations powering the internet.'
+            },
+            {
+                name: 'Open Infrastructure Map',
+                url: 'https://openinframap.org/',
+                category: 'infra',
+                rating: 4,
+                desc: 'Global high-voltage power grids, power plants, pipelines, and telecom infrastructure from OSM.'
+            },
+
+            // --- DATA, DEMOGRAPHICS & BOUNDARIES ---
+            {
+                name: 'Our World in Data',
+                url: 'https://ourworldindata.org/',
+                category: 'data',
+                rating: 5,
+                desc: 'Research-backed interactive world choropleth maps and charts covering climate, health, energy, and demographics.'
+            },
+            {
+                name: 'US Census Demographic Map Viewer',
+                url: 'https://maps.geo.census.gov/ddmv/map.html',
+                category: 'data',
+                rating: 3,
+                usOnly: true,
+                desc: 'Official U.S. Census Bureau interactive map for population, housing, and demographic distributions.'
+            },
+            {
+                name: 'County Electoral Map (Land vs. Population)',
+                url: 'https://engaging-data.com/county-electoral-map-land-vs-population/',
+                category: 'data',
+                rating: 4,
+                usOnly: true,
+                desc: 'Interactive cartogram morphing U.S. county election results between geographic land area and population.'
+            },
+            {
+                name: 'United States ZIP Codes',
+                url: 'https://www.unitedstateszipcodes.org/',
+                category: 'data',
+                rating: 3,
+                usOnly: true,
+                desc: 'Searchable U.S. ZIP code boundary maps with population, income, and post-office lookups.'
+            },
+
+            // --- REAL ESTATE (US) ---
+            {
+                name: 'Zillow',
+                url: 'https://www.zillow.com/',
+                category: 'realestate',
+                rating: 4,
+                usOnly: true,
+                desc: 'U.S. real estate map with homes for sale/rent, parcel history, and Zestimate home values.'
+            },
+            {
+                name: 'Redfin',
+                url: 'https://www.redfin.com/',
+                category: 'realestate',
+                rating: 4,
+                usOnly: true,
+                desc: 'MLS-synced U.S. property map with school boundaries, climate risk overlays, and recent sales.'
+            },
+            {
+                name: 'Realtor.com',
+                url: 'https://www.realtor.com/',
+                category: 'realestate',
+                rating: 3,
+                usOnly: true,
+                desc: 'U.S. home listings map featuring neighborhood noise, flood, wildfire, and commute layers.'
+            },
+
+            // --- AUDIO & MAP PUZZLES ---
+            {
+                name: 'Radio Garden',
+                url: 'https://radio.garden/',
+                category: 'fun',
+                rating: 5,
+                desc: 'Spin a 3D globe to tune into live local radio stations streaming from cities worldwide.',
+                sublinks: [
+                    { label: 'Open Globe',           url: 'https://radio.garden/' },
+                    { label: 'Psychedelic Jukebox',  url: 'https://radio.garden/listen/psychedelic-jukebox/WZ83EmYA' }
+                ]
+            },
+            {
+                name: 'GeoSlice',
+                url: 'https://geoslice.net/',
+                category: 'fun',
+                rating: 1,
+                desc: 'Daily geography map puzzle where you slice real regions into equal halves, thirds, or quarters by population.'
+            }
+        ];
+
+        const state = {
+            category: 'all',
+            usOnly: false,
+            sortBy: 'default',
+            query: ''
+        };
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function getCategoryMeta(id) {
+            return CATEGORIES.find((c) => c.id === id) || CATEGORIES[0];
+        }
+
+        function renderStarsHtml(rating) {
+            const stars = Math.max(0, Math.min(5, Math.round(rating || 0)));
+            if (!stars) return '';
+            let out = '';
+            for (let i = 1; i <= 5; i++) {
+                out += `<span class="${i <= stars ? 'star-on' : 'star-off'}">&#9733;</span>`;
+            }
+            return `<span class="stars" title="${stars} / 5 stars" aria-label="${stars} out of 5 stars">${out}</span>`;
+        }
+
+        function getFilteredSites() {
+            const q = state.query.trim().toLowerCase();
+            const filtered = MAP_SITES.filter((site) => {
+                if (state.category !== 'all' && site.category !== state.category) return false;
+                if (state.usOnly && !site.usOnly) return false;
+                if (!q) return true;
+
+                const inName = site.name.toLowerCase().includes(q);
+                const inDesc = site.desc.toLowerCase().includes(q);
+                const inCat  = getCategoryMeta(site.category).label.toLowerCase().includes(q);
+                const inSub  = Array.isArray(site.sublinks) && site.sublinks.some((s) => s.label.toLowerCase().includes(q));
+                return inName || inDesc || inCat || inSub;
+            });
+
+            if (state.sortBy === 'rating') {
+                return filtered.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0) || a.name.localeCompare(b.name));
+            }
+            if (state.sortBy === 'name') {
+                return filtered.slice().sort((a, b) => a.name.localeCompare(b.name));
+            }
+            return filtered;
+        }
+
+        function renderCategoryBar() {
+            const bar = document.getElementById('bm-cat-bar');
+            bar.innerHTML = CATEGORIES.map((cat) => {
+                const count = cat.id === 'all'
+                    ? MAP_SITES.length
+                    : MAP_SITES.filter((s) => s.category === cat.id).length;
+                const active = state.category === cat.id ? 'active' : '';
+                return `
+                    <button type="button" class="cat-btn ${active}" data-bm-cat="${cat.id}">
+                        <span class="cat-btn-label">${escapeHtml(cat.label)}</span>
+                        <span class="cat-btn-count">${count}</span>
+                    </button>
+                `;
+            }).join('');
+
+            bar.querySelectorAll('[data-bm-cat]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.category = btn.dataset.bmCat;
+                    renderCategoryBar();
+                    renderSiteGrid();
+                });
+            });
+        }
+
+        function renderSiteGrid() {
+            const grid = document.getElementById('bm-site-grid');
+            const countEl = document.getElementById('bm-result-count');
+            const items = getFilteredSites();
+
+            countEl.textContent = `${items.length} of ${MAP_SITES.length} sites`;
+
+            if (!items.length) {
+                grid.innerHTML = '<div class="empty-state">No map sites match your current filter.</div>';
+                return;
+            }
+
+            grid.innerHTML = items.map((site) => {
+                const cat = getCategoryMeta(site.category);
+                let host = '';
+                try { host = new URL(site.url).hostname.replace(/^www\./, ''); } catch {}
+
+                const ratingBadge = renderStarsHtml(site.rating);
+                const usBadge = site.usOnly ? '<span class="us-badge">US</span>' : '';
+
+                const sublinksHtml = Array.isArray(site.sublinks) && site.sublinks.length
+                    ? `<div class="sublinks">
+                        ${site.sublinks.map((sub) => `
+                            <a href="${escapeHtml(sub.url)}" target="_blank" rel="noopener noreferrer" class="sublink">
+                                <span>${escapeHtml(sub.label)}</span>
+                                <span>&#8599;</span>
+                            </a>
+                        `).join('')}
+                       </div>`
+                    : '';
+
+                return `
+                    <div class="site-card">
+                        <div>
+                            <div class="card-top">
+                                <a href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" class="site-link">
+                                    ${escapeHtml(site.name)} &#8599;
+                                </a>
+                                <div class="badges">
+                                    ${ratingBadge}
+                                    ${usBadge}
+                                </div>
+                            </div>
+                            <div class="card-meta">
+                                <span class="card-host">${escapeHtml(host)}</span>
+                                <span>&middot;</span>
+                                <span>${escapeHtml(cat.label)}</span>
+                            </div>
+                            <p class="card-desc">${escapeHtml(site.desc)}</p>
+                        </div>
+                        ${sublinksHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('bm-search-input').addEventListener('input', (e) => {
+            state.query = e.target.value;
+            renderSiteGrid();
+        });
+
+        document.getElementById('bm-sort-select').addEventListener('change', (e) => {
+            state.sortBy = e.target.value;
+            renderSiteGrid();
+        });
+
+        document.getElementById('bm-us-only').addEventListener('change', (e) => {
+            state.usOnly = e.target.checked;
+            renderSiteGrid();
+        });
+
+        renderCategoryBar();
+        renderSiteGrid();
+    </script>
+</body>
+</html>

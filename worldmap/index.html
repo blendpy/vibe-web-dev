@@ -308,13 +308,22 @@
             </div>
         </div>
 
-        <!-- Better Maps Button + Live Cursor Coordinates, Zoom & Elevation Readout -->
+        <!-- Metadata Link + Better Maps Button + Live Cursor Coordinates, Zoom & Elevation Readout -->
         <div class="flex items-center gap-2.5 shrink-0">
+
+            <button type="button" onclick="openMetadataModal()" title="View layer metadata, schemas, and sources"
+                class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-100 hover:text-white text-xs font-semibold border border-slate-600 hover:border-sky-400 transition-colors shadow-sm cursor-pointer">
+                <i class="fa-solid fa-circle-info text-sky-400"></i>
+                <span>Metadata</span>
+            </button>
+
             <button type="button" onclick="openBetterMapsModal()" title="Browse curated external maps & GIS tools"
                 class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-slate-100 hover:text-white text-xs font-semibold border border-slate-600 hover:border-sky-400 transition-colors shadow-sm cursor-pointer">
                 <i class="fa-solid fa-compass text-amber-400"></i>
                 <span>Better Maps</span>
             </button>
+
+
 
             <div class="hidden xl:flex items-center gap-4 text-xs bg-slate-800/90 px-3.5 py-1.5 rounded-lg border border-slate-700">
                 <div class="flex items-center gap-1.5">
@@ -632,47 +641,45 @@
                             </label>
                         </div>
 
-                        <!-- Row 4: Major Dams Toggle (3 zoom tiers) + Labels -->
-                        <div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
-                            <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="Show major Wikipedia dams (T1: z1+ · T2: z4+ · T3: z6+). Click any marker to view summary &amp; trace its stream network.">
-                                <input type="checkbox" id="ws-toggle-dams" autocomplete="off" class="w-3.5 h-3.5 accent-amber-600 rounded cursor-pointer" />
-                                <span class="inline-block w-2.5 h-2.5 rounded-[2px] bg-slate-800 border border-amber-400 shrink-0"></span>
-                                <span>Dams</span>
-                                <span id="ws-dam-count" class="text-[9.5px] font-mono-code text-slate-400"></span>
-                            </label>
-                            <label id="ws-dam-labels-wrap" class="flex items-center gap-1 text-[10px] font-medium text-slate-500 opacity-50 cursor-not-allowed select-none" title="Show non-overlapping dam names">
-                                <input type="checkbox" id="ws-dam-labels" checked disabled autocomplete="off" class="w-3 h-3 accent-amber-600 rounded cursor-pointer" />
-                                <span>Labels</span>
-                            </label>
-                        </div>
+<!-- Row 4: Major Dams Toggle (3 zoom tiers) + Labels -->
+<div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
+    <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="Show major Wikipedia dams (T1: z1+ · T2: z4+ · T3: z6+). Click any marker to view summary &amp; trace its stream network.">
+        <input type="checkbox" id="ws-toggle-dams" checked autocomplete="off" class="w-3.5 h-3.5 accent-amber-600 rounded cursor-pointer" />
+        <span class="inline-block w-2.5 h-2.5 rounded-[2px] bg-slate-800 border border-amber-400 shrink-0"></span>
+        <span>Dams</span>
+        <span id="ws-dam-count" class="text-[9.5px] font-mono-code text-slate-400"></span>
+    </label>
+    <label id="ws-dam-labels-wrap" class="flex items-center gap-1 text-[10px] font-medium text-slate-700 cursor-pointer select-none" title="Show non-overlapping dam names">
+        <input type="checkbox" id="ws-dam-labels" checked autocomplete="off" class="w-3 h-3 accent-amber-600 rounded cursor-pointer" />
+        <span>Labels</span>
+    </label>
+</div>
 
-                        <!-- Row 5: Merged Lakes & GDW Reservoirs + Labels -->
-                        <div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
-                            <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="Show natural lakes (HydroLAKES) and all GDW reservoirs underneath streams &amp; dams. Click any reservoir to highlight its dam (T1-T3 or T4 at z8+) &amp; trace its stream network.">
-                                <input type="checkbox" id="ws-toggle-reservoirs" autocomplete="off" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
-                                <span class="inline-block w-3 h-2.5 rounded-[2px] bg-sky-500/60 border border-sky-700 shrink-0"></span>
-                                <span>Lakes &amp; Reservoirs</span>
-                            </label>
-                            <label id="ws-lake-labels-wrap" class="flex items-center gap-1 opacity-50 cursor-not-allowed text-slate-500 select-none" title="Show named lake labels (takes priority over dam labels when both are on)">
-                                <input type="checkbox" id="ws-lake-labels" checked autocomplete="off" disabled class="w-3 h-3 accent-sky-600 rounded cursor-pointer" />
-                                <span>Labels</span>
-                            </label>
-                        </div>
-
-                        <!-- Row 6: US Hydrography (USGS NHD) -->
-                        <div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
-                            <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="US &amp; border watersheds — rivers and lakes">
-                                <input type="checkbox" id="toggle-hydro" autocomplete="off" onchange="toggleOverlay('hydro', this.checked)" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
-                                <i class="fa-solid fa-water text-sky-500 text-[10px]"></i>
-                                <span>US Hydrography (USGS NHD)</span>
-                            </label>
-                        </div>
-
-                        <!-- Row 7: Compact Info Readout (only shown after clicking a stream/waterfall/basin) -->
-                        <div id="ws-info-box" class="layer-controls hidden bg-white border border-slate-200 rounded px-2 py-1 font-mono-code text-[10px] text-slate-700 leading-snug"></div>
-                    </div>
-
-                    
+<!-- Row 5: Merged Lakes & GDW Reservoirs + Labels -->
+<div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
+    <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="Show natural lakes (HydroLAKES) and all GDW reservoirs underneath streams &amp; dams. Click any reservoir to highlight its dam (T1-T3 or T4 at z8+) &amp; trace its stream network.">
+        <input type="checkbox" id="ws-toggle-reservoirs" checked autocomplete="off" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
+        <span class="inline-block w-3 h-2.5 rounded-[2px] bg-sky-500/60 border border-sky-700 shrink-0"></span>
+        <span>Lakes &amp; Reservoirs</span>
+    </label>
+    <label id="ws-lake-labels-wrap" class="flex items-center gap-1 text-[10px] font-medium text-slate-700 cursor-pointer select-none" title="Show named lake labels (takes priority over dam labels when both are on)">
+        <input type="checkbox" id="ws-lake-labels" checked autocomplete="off" class="w-3 h-3 accent-sky-600 rounded cursor-pointer" />
+        <span>Labels</span>
+    </label>
+</div>
+                        
+<!-- Row 6: US Hydro only (USGS NHD) + Override -->
+<div class="layer-controls flex items-center justify-between gap-2 text-[10.5px] text-slate-700 pt-1 border-t border-slate-200/80">
+    <label class="flex items-center gap-1.5 font-medium cursor-pointer select-none" title="US &amp; border watersheds — rivers and lakes">
+        <input type="checkbox" id="toggle-hydro" autocomplete="off" onchange="toggleOverlay('hydro', this.checked)" class="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer" />
+        <i class="fa-solid fa-water text-sky-500 text-[10px]"></i>
+        <span>US Hydro only (USGS NHD)</span>
+    </label>
+    <label id="ws-hydro-override-wrap" class="flex items-center gap-1 text-[10px] font-medium text-slate-500 opacity-50 cursor-not-allowed select-none" title="Disable Dams and Lakes &amp; Reservoirs checkboxes and hide their labels">
+        <input type="checkbox" id="ws-hydro-override" checked disabled autocomplete="off" class="w-3 h-3 accent-amber-600 rounded cursor-pointer" />
+        <span>Override</span>
+    </label>
+</div>
 
                     <!-- Global Ocean Currents -->
                     <div class="layer-card p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
@@ -1472,6 +1479,212 @@
             } else {
                 window.addEventListener('load', applyLayer);
             }
+        })();
+
+        (function initHydroOverride() {
+            const hydroChk = document.getElementById('toggle-hydro');
+            const overrideChk = document.getElementById('ws-hydro-override');
+            const overrideWrap = document.getElementById('ws-hydro-override-wrap');
+            const damChk = document.getElementById('ws-toggle-dams');
+            const damLblChk = document.getElementById('ws-dam-labels');
+            const damLblWrap = document.getElementById('ws-dam-labels-wrap');
+            const resChk = document.getElementById('ws-toggle-reservoirs');
+            const lakeLblChk = document.getElementById('ws-lake-labels');
+            const lakeLblWrap = document.getElementById('ws-lake-labels-wrap');
+
+            if (!hydroChk || !overrideChk) return;
+
+            let savedState = null;
+            let overrideActive = false;
+
+            function isInOverrideBounds() {
+                if (typeof map === 'undefined' || !map || typeof map.getCenter !== 'function') {
+                    return false;
+                }
+                const center = map.getCenter();
+                const lng = center.lng;
+                const lat = center.lat;
+                return (lng >= -180 && lng <= -56) && (lat >= 17.5 && lat <= 74);
+            }
+
+            function setWrapDisabled(wrap, disabled) {
+                if (!wrap) return;
+                wrap.classList.toggle('opacity-50', disabled);
+                wrap.classList.toggle('cursor-not-allowed', disabled);
+                wrap.classList.toggle('cursor-pointer', !disabled);
+                wrap.classList.toggle('text-slate-500', disabled);
+                wrap.classList.toggle('text-slate-700', !disabled);
+            }
+
+            function syncOverrideAvailability() {
+                const hydroOn = hydroChk.checked;
+                overrideChk.disabled = !hydroOn;
+                setWrapDisabled(overrideWrap, !hydroOn);
+                applyOverrideState();
+            }
+
+            function applyOverrideState() {
+                const shouldDisable = hydroChk.checked && overrideChk.checked && isInOverrideBounds();
+                if (shouldDisable === overrideActive) return;
+                overrideActive = shouldDisable;
+
+                if (shouldDisable) {
+                    savedState = {
+                        dam: damChk ? damChk.checked : false,
+                        damLbl: damLblChk ? damLblChk.checked : false,
+                        res: resChk ? resChk.checked : false,
+                        lakeLbl: lakeLblChk ? lakeLblChk.checked : false
+                    };
+
+                    [damChk, damLblChk, resChk, lakeLblChk].forEach((el) => {
+                        if (!el) return;
+                        el.checked = false;
+                        el.disabled = true;
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+
+                    setWrapDisabled(damLblWrap, true);
+                    setWrapDisabled(lakeLblWrap, true);
+                } else {
+                    const prev = savedState || { dam: true, damLbl: true, res: true, lakeLbl: true };
+                    savedState = null;
+
+                    if (damChk) {
+                        damChk.disabled = false;
+                        damChk.checked = prev.dam;
+                        damChk.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (damLblChk) {
+                        damLblChk.checked = prev.damLbl;
+                        damLblChk.disabled = !damChk || !damChk.checked;
+                        damLblChk.dispatchEvent(new Event('change', { bubbles: true }));
+                        setWrapDisabled(damLblWrap, damLblChk.disabled);
+                    }
+                    if (resChk) {
+                        resChk.disabled = false;
+                        resChk.checked = prev.res;
+                        resChk.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (lakeLblChk) {
+                        lakeLblChk.checked = prev.lakeLbl;
+                        lakeLblChk.disabled = !resChk || !resChk.checked;
+                        lakeLblChk.dispatchEvent(new Event('change', { bubbles: true }));
+                        setWrapDisabled(lakeLblWrap, lakeLblChk.disabled);
+                    }
+                }
+            }
+
+            hydroChk.addEventListener('change', syncOverrideAvailability);
+            overrideChk.addEventListener('change', applyOverrideState);
+
+            function bindMapListener() {
+                if (typeof map !== 'undefined' && map && typeof map.on === 'function') {
+                    map.on('move', applyOverrideState);
+                    map.on('moveend', applyOverrideState);
+                    syncOverrideAvailability();
+                }
+            }
+
+            syncOverrideAvailability();
+
+            if (typeof map !== 'undefined' && map && typeof map.on === 'function') {
+                bindMapListener();
+            } else {
+                window.addEventListener('load', bindMapListener, { once: true });
+            }
+        })();
+    </script>
+
+
+
+    <script>
+        (function initIframeModals() {
+            const MODALS = {
+                metadata: {
+                    title: 'Layer Metadata',
+                    icon: 'fa-solid fa-circle-info text-sky-400',
+                    src: './metadata.html'
+                },
+                bettermaps: {
+                    title: 'Better Maps Directory',
+                    icon: 'fa-solid fa-compass text-amber-400',
+                    src: './bettermaps.html'
+                }
+            };
+
+            let backdrop = null;
+            let currentKey = null;
+
+            function ensureBackdrop() {
+                if (backdrop) return backdrop;
+
+                backdrop = document.createElement('div');
+                backdrop.id = 'shared-iframe-modal';
+                backdrop.className = 'hidden fixed inset-0 z-[2000] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4';
+                backdrop.innerHTML = `
+                    <div class="relative w-full max-w-6xl h-[88vh] bg-slate-50 rounded-2xl border border-slate-300 shadow-2xl overflow-hidden flex flex-col">
+                        <div class="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white border-b border-slate-700 shrink-0">
+                            <div class="flex items-center gap-2 text-sm font-bold">
+                                <i id="sim-icon"></i>
+                                <span id="sim-title"></span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <a id="sim-new-tab" href="#" target="_blank" rel="noopener noreferrer"
+                                    class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition-colors">
+                                    Open in Tab <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-[9px]"></i>
+                                </a>
+                                <button type="button" id="sim-close" title="Close (Esc)"
+                                    class="w-7 h-7 rounded-md bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-xmark text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <iframe id="sim-frame" src="about:blank" class="w-full flex-1 border-0 bg-slate-50"></iframe>
+                    </div>
+                `;
+
+                document.body.appendChild(backdrop);
+
+                backdrop.querySelector('#sim-close').addEventListener('click', closeSharedModal);
+                backdrop.addEventListener('click', (e) => {
+                    if (e.target === backdrop) closeSharedModal();
+                });
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && !backdrop.classList.contains('hidden')) {
+                        closeSharedModal();
+                    }
+                });
+                window.addEventListener('message', (e) => {
+                    if (e.data && e.data.type === 'close-modal') closeSharedModal();
+                });
+
+                return backdrop;
+            }
+
+            function openSharedModal(key) {
+                const cfg = MODALS[key];
+                if (!cfg) return;
+                const el = ensureBackdrop();
+                el.querySelector('#sim-title').textContent = cfg.title;
+                el.querySelector('#sim-icon').className = cfg.icon;
+                el.querySelector('#sim-new-tab').href = cfg.src;
+
+                const frame = el.querySelector('#sim-frame');
+                if (currentKey !== key || frame.getAttribute('src') === 'about:blank') {
+                    frame.setAttribute('src', cfg.src);
+                    currentKey = key;
+                }
+                el.classList.remove('hidden');
+            }
+
+            function closeSharedModal() {
+                if (backdrop) backdrop.classList.add('hidden');
+            }
+
+            window.openMetadataModal = () => openSharedModal('metadata');
+            window.closeMetadataModal = closeSharedModal;
+            window.openBetterMapsModal = () => openSharedModal('bettermaps');
+            window.closeBetterMapsModal = closeSharedModal;
         })();
     </script>
 
