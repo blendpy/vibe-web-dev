@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Better Stock Explorers — Global Finance Directory</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #111827;
+            --panel: #1e293b;
+            --hover: #263449;
+            --border: #334155;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --positive: #22c55e;
+            --star-active: #fbbf24;
+            --radius: 12px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 20px 20px 56px;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 18px;
+        }
+
+        .title-block h1 {
+            margin: 0 0 4px;
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .count-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+        }
+
+        .title-block p {
+            margin: 0;
+            font-size: 0.86rem;
+            color: var(--text-muted);
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: var(--radius-sm);
+            background: var(--panel);
+            border: 1px solid var(--border);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .btn-back:hover {
+            background: var(--hover);
+            border-color: var(--accent);
+        }
+
+        /* Category Grid (2 rows of 5 on desktop) */
+        .bs-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        @media (max-width: 820px) {
+            .bs-cat-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .bs-cat-btn {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-muted);
+            border-radius: var(--radius-sm);
+            padding: 7px 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+
+        .bs-cat-btn span:first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bs-cat-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .bs-cat-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .bs-cat-count {
+            font-size: 0.7rem;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.18);
+            flex-shrink: 0;
+        }
+
+        .bs-cat-btn.active .bs-cat-count {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        /* Toolbar */
+        .bs-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            margin-bottom: 18px;
+        }
+
+        .bs-toolbar-left,
+        .bs-toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .bs-search {
+            min-width: 240px;
+            padding: 7px 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text);
+            font-size: 0.84rem;
+            outline: none;
+        }
+
+        .bs-search:focus {
+            border-color: var(--accent);
+        }
+
+        .bs-free-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text);
+            cursor: pointer;
+            user-select: none;
+            padding: 6px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+        }
+
+        .bs-free-toggle input {
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .seg-toggle {
+            display: inline-flex;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            background: var(--panel);
+        }
+
+        .seg-toggle button {
+            border: none;
+            padding: 7px 13px;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .seg-toggle button + button {
+            border-left: 1px solid var(--border);
+        }
+
+        .seg-toggle button.active {
+            background: var(--accent);
+            color: #ffffff;
+        }
+
+        /* Site Cards Grid */
+        .bs-card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+            gap: 12px;
+        }
+
+        .bs-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 13px 14px;
+            color: inherit;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform 0.12s, border-color 0.15s, background 0.15s;
+        }
+
+        .bs-card:hover {
+            border-color: var(--accent);
+            background: var(--hover);
+            transform: translateY(-1px);
+        }
+
+        .bs-card-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .bs-card-name {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.25;
+        }
+
+        .bs-card-domain {
+            font-size: 0.73rem;
+            color: var(--text-muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            margin-top: 2px;
+        }
+
+        .bs-rating {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .bs-stars {
+            color: var(--star-active);
+            font-size: 0.88rem;
+            letter-spacing: 0.02em;
+        }
+
+        .bs-score {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bs-card-desc {
+            margin: 8px 0 0;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+        .bs-card-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 7px;
+            border-top: 1px solid var(--border);
+            font-size: 0.73rem;
+            color: var(--text-muted);
+        }
+
+        .bs-tier-free {
+            color: var(--positive);
+            font-weight: 600;
+        }
+
+        .bs-tier-paid {
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .bs-empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-muted);
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+        }
+
+        footer {
+            margin-top: 28px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="title-block">
+                <h1>
+                    🧭 Better Stock Explorers
+                    <span id="bs-count-label" class="count-badge"></span>
+                </h1>
+                <p>Curated market heatmaps, charting suites, fund screeners, backtesters, and primary filing portals — click any card to open.</p>
+            </div>
+            <a href="global_stocks_explorer.html" class="btn-back">&larr; Back to Explorer</a>
+        </header>
+
+        <div class="bs-cat-grid" id="bs-cat-grid" role="group" aria-label="Categories"></div>
+
+        <div class="bs-toolbar">
+            <div class="bs-toolbar-left">
+                <input type="search" id="bs-search-input" class="bs-search" placeholder="Filter websites or features..." aria-label="Filter websites or features" />
+                <label class="bs-free-toggle">
+                    <input type="checkbox" id="bs-free-only" />
+                    <span>Free Tier Only</span>
+                </label>
+            </div>
+
+            <div class="bs-toolbar-right">
+                <div class="seg-toggle" role="group" aria-label="Sort stock explorer sites">
+                    <button type="button" id="bs-sort-rating" class="active">Top Rated</button>
+                    <button type="button" id="bs-sort-name">Name A–Z</button>
+                </div>
+            </div>
+        </div>
+
+        <main class="bs-card-grid" id="bs-card-grid"></main>
+
+        <footer>
+            <span>Edit the <code>BETTER_STOCK_SITES</code> array in this file to add or update directory entries.</span>
+            <span>All external links open in a new tab.</span>
+        </footer>
+    </div>
+
+    <script>
+        'use strict';
+
+        // Hide "Back to Explorer" when opened inside the parent modal iframe
+        if (window.self !== window.top) {
+            document.querySelector('.btn-back')?.remove();
+        }
+
+        // Allow Escape key inside the iframe to close the parent modal
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && window.self !== window.top) {
+                if (window.parent && typeof window.parent.closeBetterStocks === 'function') {
+                    window.parent.closeBetterStocks();
+                } else {
+                    window.parent.postMessage({ type: 'close-modal', modal: 'betterfinance' }, '*');
+                }
+            }
+        });
+
+        const BETTER_STOCK_CATEGORIES = [
+            { id: "all",          label: "🌐 All Sites" },
+            { id: "heatmaps",     label: "🗺️ Heatmaps & Visuals" },
+            { id: "charts",       label: "📈 Charts & Technicals" },
+            { id: "fundamentals", label: "📊 Fundamentals" },
+            { id: "screeners",    label: "🔍 Screeners" },
+            { id: "funds",        label: "🏦 Funds & ETFs" },
+            { id: "backtest",     label: "🧪 Backtesting" },
+            { id: "filings",      label: "📑 Filings & Calls" },
+            { id: "insiders",     label: "🕵️ Insiders & 13F" },
+            { id: "quotes",       label: "⚡ Quotes & News" }
+        ];
+
+        const BETTER_STOCK_SITES = [
+            {
+                name: "Finviz",
+                url: "https://finviz.com/map.ashx",
+                domain: "finviz.com",
+                rating: 4.9,
+                free: true,
+                cats: ["heatmaps", "screeners"],
+                desc: "Iconic S&P 500 and global market treemap heatmaps, Matrix cluster views, and one of the fastest multi-factor US stock screeners on the web."
+            },
+            {
+                name: "TradingView",
+                url: "https://www.tradingview.com/heatmap/stock/",
+                domain: "tradingview.com",
+                rating: 4.9,
+                free: true,
+                cats: ["charts", "heatmaps", "screeners"],
+                desc: "Best-in-class interactive charting across stocks, ETFs, and global indices with 400+ technical indicators, custom Pine Script, and sector heatmaps."
+            },
+            {
+                name: "Stock Analysis",
+                url: "https://stockanalysis.com/",
+                domain: "stockanalysis.com",
+                rating: 4.9,
+                free: true,
+                cats: ["fundamentals", "screeners", "funds"],
+                desc: "Clean, ad-light coverage of 100,000+ global stocks, ETFs, and mutual funds with financial statements, dividend histories, holdings, and fast screeners."
+            },
+            {
+                name: "testfolio",
+                url: "https://testfol.io/",
+                domain: "testfol.io",
+                rating: 4.9,
+                free: true,
+                cats: ["backtest"],
+                desc: "Fast daily-resolution portfolio backtester for ETFs, stocks, and mutual funds with drawdowns, rolling returns, Monte Carlo simulations, and tactical rules."
+            },
+            {
+                name: "Koyfin",
+                url: "https://www.koyfin.com/",
+                domain: "koyfin.com",
+                rating: 4.8,
+                free: true,
+                cats: ["fundamentals", "charts", "funds", "screeners"],
+                desc: "Bloomberg-style research workspace combining custom dashboards, multi-year financial overlays on price charts, valuation multiples, and ETF/fund holdings."
+            },
+            {
+                name: "Morningstar",
+                url: "https://www.morningstar.com/",
+                domain: "morningstar.com",
+                rating: 4.8,
+                free: true,
+                cats: ["funds", "fundamentals"],
+                desc: "Industry benchmark for mutual fund and ETF research featuring style boxes, star/medalist ratings, fee comparisons, and portfolio X-Ray breakdowns."
+            },
+            {
+                name: "SEC EDGAR Search",
+                url: "https://www.sec.gov/edgar/search/",
+                domain: "sec.gov",
+                rating: 4.8,
+                free: true,
+                cats: ["filings"],
+                desc: "Official full-text search across every primary US filing—10-K, 10-Q, 8-K, Form 4 insider trades, 13F institutional holdings, and fund N-PORT reports."
+            },
+            {
+                name: "Fiscal.ai (formerly FinChat)",
+                url: "https://fiscal.ai/",
+                domain: "fiscal.ai",
+                rating: 4.7,
+                free: false,
+                cats: ["fundamentals", "filings"],
+                desc: "Source-linked company financials, segment-level KPIs, and earnings transcripts across 100,000+ global equities with fast post-earnings updates."
+            },
+            {
+                name: "TIKR",
+                url: "https://www.tikr.com/",
+                domain: "tikr.com",
+                rating: 4.7,
+                free: true,
+                cats: ["fundamentals", "filings"],
+                desc: "Deep fundamental modeling platform offering standardized historical financials, Wall Street consensus estimates, valuation builders, and guru holdings."
+            },
+            {
+                name: "Quartr",
+                url: "https://quartr.com/",
+                domain: "quartr.com",
+                rating: 4.7,
+                free: true,
+                cats: ["filings"],
+                desc: "Streamlined hub for live and archived earnings calls, searchable transcripts, official investor slide decks, and primary IR filings."
+            },
+            {
+                name: "Portfolio Visualizer",
+                url: "https://www.portfoliovisualizer.com/",
+                domain: "portfoliovisualizer.com",
+                rating: 4.7,
+                free: true,
+                cats: ["backtest"],
+                desc: "Quantitative suite for asset allocation backtesting, Fama-French factor regression, asset correlation matrices, and efficient frontier optimization."
+            },
+            {
+                name: "OpenInsider",
+                url: "http://openinsider.com/",
+                domain: "openinsider.com",
+                rating: 4.7,
+                free: true,
+                cats: ["insiders"],
+                desc: "No-frills, real-time screener of SEC Form 4 open-market cluster buys and sales by CEOs, CFOs, and directors."
+            },
+            {
+                name: "Macrotrends",
+                url: "https://www.macrotrends.net/",
+                domain: "macrotrends.net",
+                rating: 4.6,
+                free: true,
+                cats: ["fundamentals", "heatmaps"],
+                desc: "Visualizes multi-decade charts of revenue, margins, P/E ratios, share counts, and macro indicators side by side for long-term context."
+            },
+            {
+                name: "HeatMap Finance",
+                url: "https://heatmapfinance.com/",
+                domain: "heatmapfinance.com",
+                rating: 4.6,
+                free: true,
+                cats: ["heatmaps", "funds"],
+                desc: "Dedicated multi-timeframe treemap heatmaps covering US indices, sector ETFs, and Canadian markets with no account required."
+            },
+            {
+                name: "Stock Rover",
+                url: "https://www.stockrover.com/",
+                domain: "stockrover.com",
+                rating: 4.6,
+                free: false,
+                cats: ["screeners", "funds"],
+                desc: "Spreadsheet-style fundamental screener supporting 400–800+ metrics across US stocks, ETFs, and mutual funds with side-by-side comparison tables."
+            },
+            {
+                name: "ETF Research Center",
+                url: "https://www.etfrc.com/",
+                domain: "etfrc.com",
+                rating: 4.6,
+                free: true,
+                cats: ["funds", "backtest"],
+                desc: "Visual fund overlap tool that shows exact holding duplication between any two ETFs plus sector, valuation, and factor tilts."
+            },
+            {
+                name: "StockCharts",
+                url: "https://stockcharts.com/",
+                domain: "stockcharts.com",
+                rating: 4.6,
+                free: true,
+                cats: ["charts"],
+                desc: "Classic technical analysis toolkit famous for SharpCharts, Relative Rotation Graphs (RRG) for sector rotation, and market breadth indicators."
+            },
+            {
+                name: "Dataroma",
+                url: "https://www.dataroma.com/m/home.php",
+                domain: "dataroma.com",
+                rating: 4.6,
+                free: true,
+                cats: ["insiders"],
+                desc: "Tracks quarterly 13F portfolios, top buys, and concentration shifts of prominent long-term value superinvestors and hedge funds."
+            },
+            {
+                name: "Simply Wall St",
+                url: "https://simplywall.st/",
+                domain: "simplywall.st",
+                rating: 4.5,
+                free: true,
+                cats: ["heatmaps", "fundamentals"],
+                desc: "Turns dense financial statements into visual Snowflake diagrams, DCF fair-value gauges, ownership pies, and risk checks."
+            },
+            {
+                name: "justETF",
+                url: "https://www.justetf.com/",
+                domain: "justetf.com",
+                rating: 4.5,
+                free: true,
+                cats: ["funds"],
+                desc: "Clean, free ETF screener and side-by-side comparison engine with detailed index breakdowns—especially strong for global and UCITS funds."
+            },
+            {
+                name: "Barchart",
+                url: "https://www.barchart.com/",
+                domain: "barchart.com",
+                rating: 4.5,
+                free: true,
+                cats: ["charts", "quotes", "screeners"],
+                desc: "Data-dense market portal for stocks, ETFs, futures, unusual options activity, 52-week highs/lows, and technical opinion gauges."
+            },
+            {
+                name: "Quiver Quantitative",
+                url: "https://www.quiverquant.com/",
+                domain: "quiverquant.com",
+                rating: 4.5,
+                free: true,
+                cats: ["insiders"],
+                desc: "Alternative-data dashboards visualizing congressional stock trades, corporate lobbying, government contracts, and insider flows."
+            },
+            {
+                name: "Yahoo Finance",
+                url: "https://finance.yahoo.com/",
+                domain: "finance.yahoo.com",
+                rating: 4.5,
+                free: true,
+                cats: ["quotes", "funds"],
+                desc: "Broadest free all-rounder for real-time quotes, mutual fund NAV histories, options chains, earnings calendars, and breaking market news."
+            },
+            {
+                name: "Seeking Alpha",
+                url: "https://seekingalpha.com/",
+                domain: "seekingalpha.com",
+                rating: 4.4,
+                free: false,
+                cats: ["quotes", "filings"],
+                desc: "Crowdsourced bull/bear equity research paired with Quant factor grades, dividend safety scores, and searchable earnings transcripts."
+            },
+            {
+                name: "Google Finance",
+                url: "https://www.google.com/finance/",
+                domain: "google.com/finance",
+                rating: 4.4,
+                free: true,
+                cats: ["quotes"],
+                desc: "Ultra-fast, distraction-free quote pages, peer comparisons, market trend snapshots, and clean watchlist tracking."
+            }
+        ];
+
+        const bsState = {
+            category: "all",
+            sortBy: "rating",
+            freeOnly: false,
+            search: ""
+        };
+
+        function bsEscape(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function renderStars(rating) {
+            const full = Math.round(rating);
+            return "★".repeat(Math.min(5, Math.max(0, full))) + "☆".repeat(Math.max(0, 5 - full));
+        }
+
+        function getCategoryCount(catId) {
+            return BETTER_STOCK_SITES.filter((site) => {
+                if (bsState.freeOnly && !site.free) return false;
+                return catId === "all" || site.cats.includes(catId);
+            }).length;
+        }
+
+        function getFilteredSites() {
+            const q = bsState.search.trim().toLowerCase();
+            const list = BETTER_STOCK_SITES.filter((site) => {
+                if (bsState.freeOnly && !site.free) return false;
+                if (bsState.category !== "all" && !site.cats.includes(bsState.category)) return false;
+                if (!q) return true;
+                return `${site.name} ${site.domain} ${site.desc} ${site.cats.join(" ")}`.toLowerCase().includes(q);
+            });
+
+            list.sort((a, b) => {
+                if (bsState.sortBy === "rating") return b.rating - a.rating || a.name.localeCompare(b.name);
+                return a.name.localeCompare(b.name);
+            });
+            return list;
+        }
+
+        function renderPage() {
+            document.getElementById("bs-sort-rating").classList.toggle("active", bsState.sortBy === "rating");
+            document.getElementById("bs-sort-name").classList.toggle("active", bsState.sortBy === "name");
+
+            const catGrid = document.getElementById("bs-cat-grid");
+            catGrid.innerHTML = BETTER_STOCK_CATEGORIES.map((c) => `
+                <button type="button" class="bs-cat-btn ${bsState.category === c.id ? "active" : ""}" data-bs-cat="${c.id}">
+                    <span>${c.label}</span>
+                    <span class="bs-cat-count">${getCategoryCount(c.id)}</span>
+                </button>
+            `).join("");
+
+            const sites = getFilteredSites();
+            const grid = document.getElementById("bs-card-grid");
+            document.getElementById("bs-count-label").textContent = `${sites.length} ${sites.length === 1 ? "site" : "sites"}`;
+
+            if (sites.length === 0) {
+                grid.innerHTML = `<div class="bs-empty">No stock explorer sites match your current filter.</div>`;
+                return;
+            }
+
+            grid.innerHTML = sites.map((s) => `
+                <a class="bs-card" href="${bsEscape(s.url)}" target="_blank" rel="noopener noreferrer">
+                    <div>
+                        <div class="bs-card-head">
+                            <div>
+                                <div class="bs-card-name">${bsEscape(s.name)}</div>
+                                <div class="bs-card-domain">${bsEscape(s.domain)} ↗</div>
+                            </div>
+                            <div class="bs-rating" title="Rated ${s.rating.toFixed(1)} out of 5">
+                                <span class="bs-stars">${renderStars(s.rating)}</span>
+                                <span class="bs-score">${s.rating.toFixed(1)}</span>
+                            </div>
+                        </div>
+                        <p class="bs-card-desc">${bsEscape(s.desc)}</p>
+                    </div>
+                    <div class="bs-card-foot">
+                        <span class="${s.free ? "bs-tier-free" : "bs-tier-paid"}">${s.free ? "● Free Tier Available" : "○ Paid / Free Trial"}</span>
+                        <span>Open Site ↗</span>
+                    </div>
+                </a>
+            `).join("");
+        }
+
+        document.getElementById("bs-cat-grid").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-bs-cat]");
+            if (!btn) return;
+            bsState.category = btn.dataset.bsCat;
+            renderPage();
+        });
+
+        document.getElementById("bs-search-input").addEventListener("input", (e) => {
+            bsState.search = e.target.value;
+            renderPage();
+        });
+
+        document.getElementById("bs-free-only").addEventListener("change", (e) => {
+            bsState.freeOnly = e.target.checked;
+            renderPage();
+        });
+
+        document.getElementById("bs-sort-rating").addEventListener("click", () => {
+            bsState.sortBy = "rating";
+            renderPage();
+        });
+
+        document.getElementById("bs-sort-name").addEventListener("click", () => {
+            bsState.sortBy = "name";
+            renderPage();
+        });
+
+        renderPage();
+    </script>
+</body>
+</html>

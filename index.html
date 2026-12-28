@@ -629,10 +629,97 @@
         <span data-i18n="footer_text">Hosted on GitHub Pages • blendpy/vibe-web-dev</span>
     </footer>
 
-    <!-- Better Maps & Better Finance Explorers Modal Directories -->
-    <script src="./worldmap/js/bettermaps.js"></script>
-    <script src="./stocks/better_stock_explorer.js"></script>
+    <!-- Shared Iframe Modal Directories (Better Maps & Better Finance) -->
+    <script>
+        (function initIframeModals() {
+            const MODALS = {
+                bettermaps: {
+                    title: 'Better Maps Directory',
+                    icon: 'fa-solid fa-compass text-amber-400',
+                    src: './worldmap/bettermaps.html'
+                },
+                betterfinance: {
+                    title: 'Better Finance Explorers',
+                    icon: 'fa-solid fa-chart-line text-teal-400',
+                    src: './stocks/better_stock_explorer.html'
+                }
+            };
 
+            let backdrop = null;
+            let currentKey = null;
+
+            function ensureBackdrop() {
+                if (backdrop) return backdrop;
+
+                backdrop = document.createElement('div');
+                backdrop.id = 'shared-iframe-modal';
+                backdrop.className = 'hidden fixed inset-0 z-[2000] bg-slate-950/70 backdrop-blur-[2px] flex items-center justify-center p-4';
+                backdrop.innerHTML = `
+                    <div class="relative w-full max-w-6xl h-[88vh] bg-slate-50 rounded-2xl border border-slate-300 shadow-2xl overflow-hidden flex flex-col">
+                        <div class="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white border-b border-slate-700 shrink-0">
+                            <div class="flex items-center gap-2 text-sm font-bold">
+                                <i id="sim-icon"></i>
+                                <span id="sim-title"></span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <a id="sim-new-tab" href="#" target="_blank" rel="noopener noreferrer"
+                                    class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition-colors">
+                                    Open in Tab <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-[9px]"></i>
+                                </a>
+                                <button type="button" id="sim-close" title="Close (Esc)"
+                                    class="w-7 h-7 rounded-md bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-xmark text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <iframe id="sim-frame" src="about:blank" class="w-full flex-1 border-0 bg-slate-50"></iframe>
+                    </div>
+                `;
+
+                document.body.appendChild(backdrop);
+
+                backdrop.querySelector('#sim-close').addEventListener('click', closeSharedModal);
+                backdrop.addEventListener('click', (e) => {
+                    if (e.target === backdrop) closeSharedModal();
+                });
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && !backdrop.classList.contains('hidden')) {
+                        closeSharedModal();
+                    }
+                });
+                window.addEventListener('message', (e) => {
+                    if (e.data && e.data.type === 'close-modal') closeSharedModal();
+                });
+
+                return backdrop;
+            }
+
+            function openSharedModal(key) {
+                const cfg = MODALS[key];
+                if (!cfg) return;
+                const el = ensureBackdrop();
+                el.querySelector('#sim-title').textContent = cfg.title;
+                el.querySelector('#sim-icon').className = cfg.icon;
+                el.querySelector('#sim-new-tab').href = cfg.src;
+
+                const frame = el.querySelector('#sim-frame');
+                if (currentKey !== key || frame.getAttribute('src') === 'about:blank') {
+                    frame.setAttribute('src', cfg.src);
+                    currentKey = key;
+                }
+                el.classList.remove('hidden');
+            }
+
+            function closeSharedModal() {
+                if (backdrop) backdrop.classList.add('hidden');
+            }
+
+            window.openBetterMapsModal = () => openSharedModal('bettermaps');
+            window.closeBetterMapsModal = closeSharedModal;
+            window.openBetterStocks = () => openSharedModal('betterfinance');
+            window.closeBetterStocks = closeSharedModal;
+        })();
+    </script>
     <!-- Interactive Image Swap & Slow Brief Mode Preview Script -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
