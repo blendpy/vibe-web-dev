@@ -14,10 +14,12 @@
     const PMTILES_BASE = 'https://blendpy.github.io/bigdata/worldmap/pmtiles';
 
     // Merged GDW Reservoirs + HydroLAKES archive (replaces gdw_reservoirs.pmtiles)
-    const WATER_CACHE_BUST = '2'; // Bump when re-uploading a rebuilt water_bodies.pmtiles
-    const WATER_HTTP_URL = `${PMTILES_BASE}/water_bodies.pmtiles?v=${WATER_CACHE_BUST}`;
-    const WATER_PMTILES_URL = `pmtiles://${WATER_HTTP_URL}`;
-    const WATER_SOURCE_LAYER = 'water_bodies';
+const WATER_CACHE_BUST = '3'; // Bump when re-uploading a rebuilt water_bodies.pmtiles
+const WATER_HTTP_URL = `${PMTILES_BASE}/water_bodies.pmtiles?v=${WATER_CACHE_BUST}`;
+const WATER_PMTILES_URL = `pmtiles://${WATER_HTTP_URL}`;
+const WATER_SOURCE_LAYER = 'water_bodies';
+const WATER_LABELS_SOURCE_LAYER = 'water_labels';
+
     const WATER_FALLBACK_MINZOOM = 2;
     const WATER_FALLBACK_MAXZOOM = 9;
 
@@ -334,7 +336,10 @@
 
     function getWaterAnchorId() {
         if (typeof map === 'undefined' || !map) return undefined;
-        const markerAnchor = getFirstExistingLayerId([
+        const anchor = getFirstExistingLayerId([
+            ...baseLayerIds,
+            ...upLayerIds,
+            ...downLayerIds,
             LYR_WF_SELECTED,
             LYR_DAM_SELECTED,
             LYR_DAM_T4,
@@ -344,7 +349,7 @@
             LYR_WF_LABELS,
             LYR_DAM_LABELS
         ]);
-        return markerAnchor || getWatershedAnchorId();
+        return anchor || getWatershedAnchorId();
     }
 
 
@@ -870,19 +875,17 @@
             }
 
 
-
             if (!map.getLayer(LYR_WATER_LABELS)) {
                 const beforeWaterLabels = getFirstExistingLayerId([LYR_WF_LABELS, LYR_DAM_LABELS]);
                 map.addLayer({
                     id: LYR_WATER_LABELS,
                     type: 'symbol',
                     source: SRC_WATER,
-                    'source-layer': WATER_SOURCE_LAYER,
+                    'source-layer': WATER_LABELS_SOURCE_LAYER,
                     minzoom: 2,
-                    filter: ['any', ['has', 'n'], ['has', 'RES_NAME'], ['has', 'DAM_NAME']],
                     layout: {
                         visibility: 'none',
-                        'text-field': ['coalesce', ['get', 'n'], ['get', 'RES_NAME'], ['get', 'DAM_NAME']],
+                        'text-field': ['get', 'n'],
                         'text-font': ['Noto Sans Bold'],
                         'text-size': [
                             'interpolate', ['linear'], ['zoom'],
@@ -892,7 +895,7 @@
                         ],
                         'text-optional': true,
                         'text-padding': 3,
-                        'symbol-sort-key': ['-', 0, ['to-number', ['coalesce', ['get', 'a'], ['get', 'AREA_SKM'], 0], 0]]
+                        'symbol-sort-key': ['-', 0, ['to-number', ['coalesce', ['get', 'a'], 0], 0]]
                     },
                     paint: {
                         'text-color': '#0369a1',
@@ -901,6 +904,7 @@
                     }
                 }, beforeWaterLabels);
             }
+
 
 
             state.waterInitialized = true;
@@ -1713,6 +1717,52 @@
         }
     }
 
+    function syncWatershedLayerOrder() {
+        if (typeof map === 'undefined' || !map) return;
+
+        // 1. Keep water bodies (fills, outlines & highlights) strictly BELOW the stream network
+        const streamAnchor = getFirstExistingLayerId([
+            ...baseLayerIds,
+            ...upLayerIds,
+            ...downLayerIds
+        ]);
+
+        if (streamAnchor) {
+            for (const id of [
+                LYR_WATER_FILL,
+                LYR_WATER_OUTLINE,
+                LYR_WATER_SELECTED_FILL,
+                LYR_WATER_SELECTED_OUTLINE,
+                LYR_WATER_LAKE_SEL_FILL,
+                LYR_WATER_LAKE_SEL_OUTLINE
+            ]) {
+                if (map.getLayer(id)) {
+                    map.moveLayer(id, streamAnchor);
+                }
+            }
+        }
+
+        // 2. Keep Dam/Waterfall halos, icons & labels on top of streams,
+        //    but BELOW transport/boundaries/hydro reference overlays
+        const overlayAnchor = getWatershedAnchorId();
+        for (const id of [
+            LYR_DAM_T4,
+            LYR_WF_SELECTED,
+            LYR_DAM_SELECTED,
+            LYR_WF,
+            LYR_DAM,
+            LYR_WATER_LABELS,
+            LYR_DAM_T4_LABELS,
+            LYR_WF_LABELS,
+            LYR_DAM_LABELS
+        ]) {
+            if (map.getLayer(id)) {
+                map.moveLayer(id, overlayAnchor);
+            }
+        }
+    }
+
+
     function syncLayerVisibilities() {
         if (typeof map === 'undefined' || !map) return;
 
@@ -1812,9 +1862,7 @@
             if (map.getLayer(LYR_DAM_T4)) map.setLayoutProperty(LYR_DAM_T4, 'visibility', showT4 ? 'visible' : 'none');
             if (map.getLayer(LYR_DAM_T4_LABELS)) map.setLayoutProperty(LYR_DAM_T4_LABELS, 'visibility', showDamLabels ? 'visible' : 'none');
         }
-
-       
-
+        syncWatershedLayerOrder();
 
     }
 

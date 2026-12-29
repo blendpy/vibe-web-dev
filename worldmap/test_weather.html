@@ -208,8 +208,8 @@
 
         map.on('load', () => {
             // Add Temperature first (underneath), then Radar, then Wind particles on top
-            map.addLayer(tempLayer, 'Water');
-            map.addLayer(radarLayer, 'Water');
+            map.addLayer(tempLayer);
+            map.addLayer(radarLayer);
             map.addLayer(windLayer);
 
             // Set initial visibility from checkboxes

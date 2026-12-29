@@ -18,7 +18,6 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUTPUT_DIR = os.path.expanduser('~/streams_export')
 PMTILES_SUBDIR = 'pmtiles'
 GEOJSONL_NAME = 'water_bodies.geojsonl'
-GPKG_NAME = 'water_bodies.gpkg'
 PMTILES_NAME = 'water_bodies.pmtiles'
 SOURCE_LAYER_NAME = 'water_bodies'
 CONFIG_FILE = os.path.join(SCRIPT_DIR, 'water_bodies_export_config.json')
@@ -48,15 +47,6 @@ MINZOOM_LADDER = [
 MATCHED_DAM_MAX_MINZOOM = 6  # Matched T1-T3 dam reservoirs appear by z6
 DEFAULT_MINZOOM = 8          # Remaining smaller GDW reservoirs (< 2 km2) and any lakes below z7 kept at z8
 
-WGS84_WKT = (
-    'GEOGCS["WGS 84",'
-    'DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],'
-    'AUTHORITY["EPSG","6326"]],'
-    'PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
-    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],'
-    'AUTHORITY["EPSG","4326"]]'
-)
-
 
 # ---------------------------------------------------------------------------
 # Helpers: Cleaning, minzoom, Config & dams_data.js Lookup
@@ -76,7 +66,10 @@ def fix_all_caps_name(name):
     if not name or not name.isupper():
         return name
 
+    # Convert to title case across word boundaries (handles hyphens, spaces, apostrophes)
     titled = name.title()
+
+    # Restore 'Mc' capitalization (e.g., Mcculloch -> McCulloch, Mcbride -> McBride)
     titled = re.sub(
         r'\bMc([a-z])',
         lambda m: 'Mc' + m.group(1).upper(),
@@ -186,7 +179,6 @@ def load_config():
         'coord_precision': COORD_PRECISION,
         'max_zoom': DEFAULT_MAX_ZOOM,
         'simplify': DEFAULT_SIMPLIFY,
-        'build_gpkg': True,
         'build_pmtiles': True,
         'dedup_lakes': True,
         'keep_unmatched_res_type2': True,
@@ -342,52 +334,6 @@ def parse_polygon_blob(blob):
     return polys
 
 
-def _encode_gpkg_multipolygon(raw_polys):
-    """Encode full-precision 2D MultiPolygon as a GeoPackage Binary blob + (minx, miny, maxx, maxy)."""
-    minx = miny = float('inf')
-    maxx = maxy = float('-inf')
-    valid_polys = []
-
-    for rings in raw_polys:
-        if not rings or len(rings[0]) < 3:
-            continue
-        clean_rings = []
-        for r in rings:
-            if len(r) < 3:
-                continue
-            pts = list(r)
-            if pts[-1] != pts[0]:
-                pts.append(pts[0])
-            for x, y in pts:
-                if x < minx:
-                    minx = x
-                if x > maxx:
-                    maxx = x
-                if y < miny:
-                    miny = y
-                if y > maxy:
-                    maxy = y
-            clean_rings.append(pts)
-        if clean_rings:
-            valid_polys.append(clean_rings)
-
-    if not valid_polys:
-        return None, None
-
-    # GeoPackage header: 'GP', version 0, flags (little-endian + envelope [minx,maxx,miny,maxy]), srs_id=4326
-    header = struct.pack('<2sBBi4d', b'GP', 0, 0x03, 4326, minx, maxx, miny, maxy)
-    chunks = [header, struct.pack('<BII', 1, 6, len(valid_polys))]  # WKB MultiPolygon
-
-    for rings in valid_polys:
-        chunks.append(struct.pack('<BII', 1, 3, len(rings)))  # WKB Polygon
-        for r in rings:
-            chunks.append(struct.pack('<I', len(r)))
-            for x, y in r:
-                chunks.append(struct.pack('<2d', x, y))
-
-    return b''.join(chunks), (minx, miny, maxx, maxy)
-
-
 def _clean_rounded_ring(raw_ring, precision, is_outer):
     orig_n = len(raw_ring)
     if orig_n < 3:
@@ -501,15 +447,10 @@ def _point_in_poly_with_holes(px, py, outer_flat, hole_flats):
     return True
 
 
-def _build_geom_and_meta(blob, precision, keep_ring_data=False, need_gpkg_blob=False):
+def _build_geom_and_meta(blob, precision, keep_ring_data=False):
     raw_polys = parse_polygon_blob(blob)
     if not raw_polys:
-        return None, 0, 0, False, None, None, (), None, 0.0, None, None
-
-    gpkg_blob = None
-    gpkg_bbox = None
-    if need_gpkg_blob:
-        gpkg_blob, gpkg_bbox = _encode_gpkg_multipolygon(raw_polys)
+        return None, 0, 0, False, None, None, (), None, 0.0
 
     vb = 0
     va = 0
@@ -566,7 +507,7 @@ def _build_geom_and_meta(blob, precision, keep_ring_data=False, need_gpkg_blob=F
                 main_bbox = bb
 
     if not poly_strs:
-        return None, vb, va, bad_crs, None, None, (), None, 0.0, None, None
+        return None, vb, va, bad_crs, None, None, (), None, 0.0
 
     geom_json = (
         f'{{"type":"Polygon","coordinates":{poly_strs[0]}}}'
@@ -575,225 +516,12 @@ def _build_geom_and_meta(blob, precision, keep_ring_data=False, need_gpkg_blob=F
     )
 
     if not keep_ring_data or main_outer is None:
-        return geom_json, vb, va, bad_crs, None, None, (), None, 0.0, gpkg_blob, gpkg_bbox
+        return geom_json, vb, va, bad_crs, None, None, (), None, 0.0
 
     mid_lat = 0.5 * (main_bbox[1] + main_bbox[3])
     approx_km2 = max(0.0, best_deg2 * 111.32 * 111.32 * max(0.05, math.cos(math.radians(mid_lat))))
     in_pt = _interior_point_flat(main_outer, main_bbox[1], main_bbox[3])
-    return geom_json, vb, va, bad_crs, (g_minx, g_miny, g_maxx, g_maxy), main_outer, main_holes, in_pt, approx_km2, gpkg_blob, gpkg_bbox
-
-
-# ---------------------------------------------------------------------------
-# Pure-Python GeoPackage Writer (Editable Master Layer for QGIS)
-# ---------------------------------------------------------------------------
-
-class GPKGWriter:
-    """Creates a standards-compliant GeoPackage 1.2 (EPSG:4326, MULTIPOLYGON) with R-tree index."""
-
-    def __init__(self, out_path, table_name=SOURCE_LAYER_NAME):
-        self.out_path = out_path
-        self.tmp_path = out_path + '.tmp'
-        self.table_name = table_name
-        if os.path.exists(self.tmp_path):
-            os.remove(self.tmp_path)
-
-        self.conn = sqlite3.connect(self.tmp_path)
-        self.conn.execute('PRAGMA application_id = 0x47504B47')  # 'GPKG'
-        self.conn.execute('PRAGMA user_version = 10200')         # GPKG 1.2
-        self.conn.execute('PRAGMA journal_mode = OFF')
-        self.conn.execute('PRAGMA synchronous = OFF')
-
-        self.minx = float('inf')
-        self.miny = float('inf')
-        self.maxx = float('-inf')
-        self.maxy = float('-inf')
-        self.batch = []
-        self.rtree_batch = []
-        self.fid = 0
-        self.has_rtree = False
-
-        self._init_schema()
-
-    def _init_schema(self):
-        cur = self.conn.cursor()
-        cur.executescript(f"""
-            CREATE TABLE gpkg_spatial_ref_sys (
-                srs_name TEXT NOT NULL,
-                srs_id INTEGER NOT NULL PRIMARY KEY,
-                organization TEXT NOT NULL,
-                organization_coordsys_id INTEGER NOT NULL,
-                definition TEXT NOT NULL,
-                description TEXT
-            );
-            INSERT INTO gpkg_spatial_ref_sys VALUES (
-                'Undefined cartesian SRS', -1, 'NONE', -1, 'undefined', 'undefined cartesian coordinate reference system'
-            );
-            INSERT INTO gpkg_spatial_ref_sys VALUES (
-                'Undefined geographic SRS', 0, 'NONE', 0, 'undefined', 'undefined geographic coordinate reference system'
-            );
-            INSERT INTO gpkg_spatial_ref_sys VALUES (
-                'WGS 84 geodetic', 4326, 'EPSG', 4326, '{WGS84_WKT}', 'longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid'
-            );
-
-            CREATE TABLE gpkg_contents (
-                table_name TEXT NOT NULL PRIMARY KEY,
-                data_type TEXT NOT NULL,
-                identifier TEXT UNIQUE,
-                description TEXT DEFAULT '',
-                last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-                min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE,
-                srs_id INTEGER,
-                CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
-            );
-
-            CREATE TABLE gpkg_geometry_columns (
-                table_name TEXT NOT NULL,
-                column_name TEXT NOT NULL,
-                geometry_type_name TEXT NOT NULL,
-                srs_id INTEGER NOT NULL,
-                z TINYINT NOT NULL,
-                m TINYINT NOT NULL,
-                CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name),
-                CONSTRAINT fk_gc_tn FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name),
-                CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
-            );
-
-            CREATE TABLE gpkg_extensions (
-                table_name TEXT,
-                column_name TEXT,
-                extension_name TEXT NOT NULL,
-                definition TEXT NOT NULL,
-                scope TEXT NOT NULL,
-                CONSTRAINT ge_tce UNIQUE (table_name, column_name, extension_name)
-            );
-
-            CREATE TABLE "{self.table_name}" (
-                fid INTEGER PRIMARY KEY AUTOINCREMENT,
-                geom MULTIPOLYGON,
-                source TEXT,
-                t INTEGER,
-                name TEXT,
-                res_name TEXT,
-                dam_name TEXT,
-                area_skm REAL,
-                cap_mcm REAL,
-                dam_hgt_m REAL,
-                gdw_id INTEGER,
-                grand_id INTEGER,
-                hylak_id INTEGER,
-                lake_type INTEGER,
-                is_matched_t1_t3 INTEGER,
-                minzoom INTEGER
-            );
-        """)
-        cur.execute(
-            "INSERT INTO gpkg_contents (table_name, data_type, identifier, description, srs_id) "
-            "VALUES (?, 'features', ?, 'Merged GDW Reservoirs and HydroLAKES (editable master)', 4326)",
-            (self.table_name, self.table_name),
-        )
-        cur.execute(
-            "INSERT INTO gpkg_geometry_columns (table_name, column_name, geometry_type_name, srs_id, z, m) "
-            "VALUES (?, 'geom', 'MULTIPOLYGON', 4326, 0, 0)",
-            (self.table_name,),
-        )
-
-        # Create R-tree spatial index if SQLite was compiled with RTREE
-        try:
-            rt = f'rtree_{self.table_name}_geom'
-            cur.execute(f'CREATE VIRTUAL TABLE "{rt}" USING rtree(id, minx, maxx, miny, maxy)')
-            cur.execute(
-                "INSERT INTO gpkg_extensions (table_name, column_name, extension_name, definition, scope) "
-                "VALUES (?, 'geom', 'gpkg_rtree_index', 'http://www.geopackage.org/spec120/#extension_rtree', 'write-only')",
-                (self.table_name,),
-            )
-            self.has_rtree = True
-        except sqlite3.OperationalError:
-            self.has_rtree = False
-
-        self.conn.commit()
-
-    def add_feature(
-        self,
-        gpkg_blob,
-        bbox,
-        source,
-        t_val,
-        name,
-        res_name,
-        dam_name,
-        area_skm,
-        cap_mcm,
-        dam_hgt_m,
-        gdw_id,
-        grand_id,
-        hylak_id,
-        lake_type,
-        is_matched,
-        minzoom,
-    ):
-        if not gpkg_blob or not bbox:
-            return
-        self.fid += 1
-        bx0, by0, bx1, by1 = bbox
-        if bx0 < self.minx:
-            self.minx = bx0
-        if by0 < self.miny:
-            self.miny = by0
-        if bx1 > self.maxx:
-            self.maxx = bx1
-        if by1 > self.maxy:
-            self.maxy = by1
-
-        self.batch.append((
-            self.fid, gpkg_blob, source, t_val,
-            name or None, res_name or None, dam_name or None,
-            area_skm, cap_mcm, dam_hgt_m,
-            gdw_id, grand_id, hylak_id, lake_type,
-            1 if is_matched else 0, minzoom,
-        ))
-        if self.has_rtree:
-            self.rtree_batch.append((self.fid, bx0, bx1, by0, by1))
-
-        if len(self.batch) >= 2000:
-            self.flush()
-
-    def flush(self):
-        if not self.batch:
-            return
-        cur = self.conn.cursor()
-        cur.executemany(
-            f'INSERT INTO "{self.table_name}" ('
-            'fid, geom, source, t, name, res_name, dam_name, '
-            'area_skm, cap_mcm, dam_hgt_m, gdw_id, grand_id, hylak_id, '
-            'lake_type, is_matched_t1_t3, minzoom'
-            ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            self.batch,
-        )
-        self.batch.clear()
-        if self.has_rtree and self.rtree_batch:
-            rt = f'rtree_{self.table_name}_geom'
-            cur.executemany(f'INSERT INTO "{rt}" (id, minx, maxx, miny, maxy) VALUES (?,?,?,?,?)', self.rtree_batch)
-            self.rtree_batch.clear()
-        self.conn.commit()
-
-    def finalize(self):
-        self.flush()
-        if self.fid > 0:
-            self.conn.execute(
-                "UPDATE gpkg_contents SET min_x=?, min_y=?, max_x=?, max_y=? WHERE table_name=?",
-                (self.minx, self.miny, self.maxx, self.maxy, self.table_name),
-            )
-            self.conn.commit()
-        self.conn.close()
-        os.replace(self.tmp_path, self.out_path)
-
-    def abort(self):
-        try:
-            self.conn.close()
-        except Exception:
-            pass
-        if os.path.exists(self.tmp_path):
-            os.remove(self.tmp_path)
+    return geom_json, vb, va, bad_crs, (g_minx, g_miny, g_maxx, g_maxy), main_outer, main_holes, in_pt, approx_km2
 
 
 # ---------------------------------------------------------------------------
@@ -969,7 +697,6 @@ def export_merged_water_bodies(
     hydrolakes_path,
     dams_js_path,
     out_geojsonl_path,
-    out_gpkg_path=None,
     min_lake_km2=DEFAULT_MIN_LAKE_KM2,
     min_lake_north_km2=DEFAULT_MIN_LAKE_NORTH_KM2,
     north_lat_deg=NORTH_LAT_CUTOFF,
@@ -1003,12 +730,6 @@ def export_merged_water_bodies(
     os.makedirs(os.path.dirname(os.path.abspath(out_geojsonl_path)), exist_ok=True)
     tmp_path = out_geojsonl_path + '.tmp'
 
-    gpkg_writer = None
-    if out_gpkg_path:
-        os.makedirs(os.path.dirname(os.path.abspath(out_gpkg_path)), exist_ok=True)
-        gpkg_writer = GPKGWriter(out_gpkg_path, table_name=SOURCE_LAYER_NAME)
-        log_fn(f'Writing editable GeoPackage: {out_gpkg_path}')
-
     overlap_idx = GDWOverlapIndex() if (dedup_lakes and lake_meta) else None
 
     min_south = float(min_lake_km2)
@@ -1032,7 +753,6 @@ def export_merged_water_bodies(
     verts_after = 0
     mz_counts = {}
 
-    aborted = False
     try:
         with open(tmp_path, 'w', encoding='utf-8', buffering=4 * 1024 * 1024) as out_f:
             # ------------------------------------------------------------------
@@ -1062,11 +782,8 @@ def export_merged_water_bodies(
             g_cur = gdw_meta['conn'].cursor()
             for idx, row in enumerate(g_cur.execute(g_sql), start=1):
                 if cancel_check and cancel_check():
-                    aborted = True
                     if os.path.exists(tmp_path):
                         os.remove(tmp_path)
-                    if gpkg_writer:
-                        gpkg_writer.abort()
                     return None
 
                 raw_id, raw_grand, raw_hylak, raw_rname, raw_dname, raw_cap, raw_area, raw_hgt, geom_blob = row
@@ -1075,11 +792,8 @@ def export_merged_water_bodies(
                     gdw_skipped += 1
                     continue
 
-                geom_json, vb, va, bad_crs, bbox, outer_flat, hole_flats, in_pt, approx_km2, gpkg_blob, gpkg_bbox = _build_geom_and_meta(
-                    geom_blob,
-                    precision,
-                    keep_ring_data=(overlap_idx is not None),
-                    need_gpkg_blob=(gpkg_writer is not None),
+                geom_json, vb, va, bad_crs, bbox, outer_flat, hole_flats, in_pt, approx_km2 = _build_geom_and_meta(
+                    geom_blob, precision, keep_ring_data=(overlap_idx is not None)
                 )
                 verts_before += vb
                 verts_after += va
@@ -1091,17 +805,13 @@ def export_merged_water_bodies(
                     gdw_skipped += 1
                     continue
 
-                cap_raw = clean_num(raw_cap, min_val=0.0)
-                area_raw = clean_num(raw_area, min_val=0.0)
-                hgt_raw = clean_num(raw_hgt, min_val=1.0, max_val=450.0)
-                cap_mcm = round_compact(cap_raw)
-                area_skm = round_compact(area_raw)
-                hgt_m = round_compact(hgt_raw)
+                cap_mcm = round_compact(clean_num(raw_cap, min_val=0.0))
+                area_skm = round_compact(clean_num(raw_area, min_val=0.0))
                 is_matched = gdw_id in matched_t1_t3_ids
 
-                grand_i = _safe_pos_int(raw_grand)
-                hylak_i = _safe_pos_int(raw_hylak)
                 if overlap_idx is not None and bbox is not None and outer_flat is not None:
+                    grand_i = _safe_pos_int(raw_grand)
+                    hylak_i = _safe_pos_int(raw_hylak)
                     eff_area = float(area_skm) if (area_skm is not None and area_skm > 0) else approx_km2
                     overlap_idx.add(bbox, outer_flat, hole_flats, in_pt, eff_area, grand_id=grand_i, hylak_id=hylak_i)
 
@@ -1110,10 +820,10 @@ def export_merged_water_bodies(
 
                 rname = fix_all_caps_name(clean_str(raw_rname))
                 dname = fix_all_caps_name(clean_str(raw_dname))
-                res_label = rname or dname
 
                 if is_matched:
                     props = {'t': 1, 'GDW_ID': gdw_id}
+                    res_label = rname or dname
                     if res_label:
                         props['n'] = res_label
                     if area_skm is not None:
@@ -1121,6 +831,7 @@ def export_merged_water_bodies(
                     gdw_matched += 1
                 else:
                     props = {'t': 1, 'GDW_ID': gdw_id}
+                    hgt_m = round_compact(clean_num(raw_hgt, min_val=1.0, max_val=450.0))
                     if rname:
                         props['RES_NAME'] = rname
                     if dname:
@@ -1133,25 +844,7 @@ def export_merged_water_bodies(
                         props['DAM_HGT_M'] = hgt_m
                     gdw_unmatched += 1
 
-                if gpkg_writer is not None:
-                    gpkg_writer.add_feature(
-                        gpkg_blob=gpkg_blob,
-                        bbox=gpkg_bbox,
-                        source='GDW',
-                        t_val=1,
-                        name=res_label,
-                        res_name=rname,
-                        dam_name=dname,
-                        area_skm=area_raw,
-                        cap_mcm=cap_raw,
-                        dam_hgt_m=hgt_raw,
-                        gdw_id=gdw_id,
-                        grand_id=grand_i,
-                        hylak_id=hylak_i,
-                        lake_type=None,
-                        is_matched=is_matched,
-                        minzoom=minzoom,
-                    )
+
 
                 props_json = json.dumps(props, separators=(',', ':'), ensure_ascii=False)
                 out_f.write(
@@ -1169,10 +862,7 @@ def export_merged_water_bodies(
             )
 
             # ------------------------------------------------------------------
-            # Pass 2: HydroLAKES lakes
-            #   - If writing GPKG: scan ALL rows (no area drop), deduplicate against GDW,
-            #     write every non-duplicate to GPKG, then apply area/type filters only for GeoJSONL.
-            #   - If NOT writing GPKG: keep fast SQL area pre-filter.
+            # Pass 2: HydroLAKES lakes (> min_south; > min_north north of 49°N), deduplicated
             # ------------------------------------------------------------------
             if lake_meta is not None:
                 lc = lake_meta['cols']
@@ -1180,21 +870,14 @@ def export_merged_water_bodies(
                     log_fn(f'WARNING: HydroLAKES SRS is {lake_meta["srs_id"]}, expected EPSG:4326.')
 
                 l_cur = lake_meta['conn'].cursor()
-                if gpkg_writer is not None:
-                    where_sql = ''
-                    where_params = ()
-                    l_total = max(1, l_cur.execute(f'SELECT COUNT(*) FROM "{lake_meta["table"]}" t').fetchone()[0])
-                else:
-                    where_sql = f'WHERE t."{lc["lake_area"]}" > ?'
-                    where_params = (sql_min_area,)
-                    l_total = max(
-                        1,
-                        l_cur.execute(
-                            f'SELECT COUNT(*) FROM "{lake_meta["table"]}" t {where_sql}',
-                            where_params,
-                        ).fetchone()[0],
-                    )
-
+                where_sql = f'WHERE t."{lc["lake_area"]}" > ?'
+                l_total = max(
+                    1,
+                    l_cur.execute(
+                        f'SELECT COUNT(*) FROM "{lake_meta["table"]}" t {where_sql}',
+                        (sql_min_area,),
+                    ).fetchone()[0],
+                )
                 l_sel = [
                     f't."{lc["hylak_id"]}"',
                     f't."{lc["lake_name"]}"' if lc['lake_name'] else 'NULL',
@@ -1206,74 +889,57 @@ def export_merged_water_bodies(
                 l_sql = f'SELECT {", ".join(l_sel)} FROM "{lake_meta["table"]}" t {where_sql}'
 
                 rule_desc = (
-                    f'GeoJSONL filter: {lc["lake_area"]} > {min_south:g} km²; > {min_north:g} km² north of {lat_cut:g}°N'
+                    f'{lc["lake_area"]} > {min_south:g} km²; > {min_north:g} km² north of {lat_cut:g}°N'
                     if has_lat_split
-                    else f'GeoJSONL filter: {lc["lake_area"]} > {min_south:g} km²'
+                    else f'{lc["lake_area"]} > {min_south:g} km²'
                 )
-                gpkg_note = ' | GPKG: keeping ALL non-duplicate polygons' if gpkg_writer is not None else ''
                 log_fn(
-                    f'\nPass 2/2: Scanning {l_total:,} HydroLAKES polygons ({rule_desc}{gpkg_note}) '
+                    f'\nPass 2/2: Scanning {l_total:,} HydroLAKES polygons '
+                    f'({rule_desc}) '
                     f'[dedup: {"ON" if overlap_idx is not None else "OFF"}, '
                     f'keep unmatched Lake_type=2: {"ON" if keep_unmatched_res_type2 else "OFF"}]...'
                 )
 
-                gpkg_lakes_written = 0
-                for idx, row in enumerate(l_cur.execute(l_sql, where_params), start=1):
+                for idx, row in enumerate(l_cur.execute(l_sql, (sql_min_area,)), start=1):
                     if cancel_check and cancel_check():
-                        aborted = True
                         if os.path.exists(tmp_path):
                             os.remove(tmp_path)
-                        if gpkg_writer:
-                            gpkg_writer.abort()
                         return None
 
                     if progress_cb and (idx % PROGRESS_STEP == 0 or idx == l_total):
                         progress_cb(
                             f'Pass 2/2 Lakes: {idx:,} / {l_total:,} '
-                            f'(GPKG: {gpkg_lakes_written:,}, GeoJSONL: {lake_written:,}, dedup: {sum(dedup_counts.values()):,})',
+                            f'(kept: {lake_written:,}, lat-drop: {lake_area_dropped:,}, dedup: {sum(dedup_counts.values()):,})',
                             idx,
                             l_total,
                         )
 
                     raw_hylak, raw_lname, raw_ltype, raw_grand, raw_area, geom_blob = row
                     area_val = clean_num(raw_area, min_val=0.0)
-                    if not geom_blob:
+                    if area_val is None or area_val <= sql_min_area or not geom_blob:
                         lake_skipped += 1
                         continue
 
-                    # Decide if this feature is eligible for the GeoJSONL/PMTiles output
-                    include_in_geojsonl = (area_val is not None and area_val > sql_min_area)
-                    need_lat_check = (
-                        include_in_geojsonl
-                        and has_lat_split
-                        and (area_val <= max(min_south, min_north))
-                    )
-
-                    # Fast GPKG envelope check for the latitude cutoff
+                    # Fast GPKG envelope check before WKB parsing when area falls between the two thresholds
+                    need_lat_check = has_lat_split and (area_val <= max(min_south, min_north))
                     if need_lat_check:
                         env_y = _peek_gpkg_env_y(geom_blob)
                         if env_y is not None:
                             miny, maxy = env_y
                             if miny > lat_cut:
                                 if area_val <= min_north:
-                                    include_in_geojsonl = False
                                     lake_area_dropped += 1
+                                    continue
                                 need_lat_check = False
                             elif maxy <= lat_cut:
                                 if area_val <= min_south:
-                                    include_in_geojsonl = False
                                     lake_area_dropped += 1
+                                    continue
                                 need_lat_check = False
-
-                    # If we're NOT saving GPKG and it already failed the GeoJSONL area check, skip early
-                    if gpkg_writer is None and not include_in_geojsonl:
-                        lake_skipped += 1
-                        continue
 
                     hylak_i = _safe_pos_int(raw_hylak) or 0
                     grand_i = _safe_pos_int(raw_grand) or 0
-
-                    # Fast ID dedup before parsing WKB
+                    # Fast ID check before parsing WKB when dedup is on (and latitude threshold is settled)
                     if overlap_idx is not None and not need_lat_check:
                         if hylak_i > 0 and hylak_i in overlap_idx.hylak_ids:
                             dedup_counts['hylak'] += 1
@@ -1287,11 +953,8 @@ def export_merged_water_bodies(
                     except (ValueError, TypeError):
                         ltype = 1
 
-                    geom_json, vb, va, bad_crs, bbox, outer_flat, hole_flats, in_pt, approx_km2, gpkg_blob, gpkg_bbox = _build_geom_and_meta(
-                        geom_blob,
-                        precision,
-                        keep_ring_data=(overlap_idx is not None or need_lat_check),
-                        need_gpkg_blob=(gpkg_writer is not None),
+                    geom_json, vb, va, bad_crs, bbox, outer_flat, hole_flats, in_pt, approx_km2 = _build_geom_and_meta(
+                        geom_blob, precision, keep_ring_data=(overlap_idx is not None or need_lat_check)
                     )
                     if bad_crs:
                         raise ValueError(
@@ -1304,12 +967,14 @@ def export_merged_water_bodies(
                     if need_lat_check and in_pt is not None:
                         thresh = min_north if in_pt[1] > lat_cut else min_south
                         if area_val <= thresh:
-                            include_in_geojsonl = False
                             lake_area_dropped += 1
+                            continue
 
-                    # Spatial deduplication against GDW reservoirs (applies to BOTH GPKG and GeoJSONL)
+                    verts_before += vb
+                    verts_after += va
+
                     if overlap_idx is not None and bbox is not None and outer_flat is not None:
-                        eff_area = area_val if (area_val is not None and area_val > 0) else approx_km2
+                        eff_area = area_val if area_val > 0 else approx_km2
                         reason = overlap_idx.is_duplicate(
                             bbox, outer_flat, hole_flats, in_pt, eff_area,
                             grand_id=grand_i if grand_i > 0 else None,
@@ -1319,46 +984,14 @@ def export_merged_water_bodies(
                             dedup_counts[reason] += 1
                             continue
 
-                    is_res = (ltype == 2)
-                    t_val = 1 if is_res else 0
-                    area_r = round_compact(area_val) if area_val is not None else None
-                    lname = fix_all_caps_name(clean_str(raw_lname))
-                    minzoom = compute_minzoom(area_r, None, False, max_zoom)
-
-                    # 1. Always write non-duplicate HydroLAKES polygon to master GPKG (all sizes)
-                    if gpkg_writer is not None:
-                        gpkg_writer.add_feature(
-                            gpkg_blob=gpkg_blob,
-                            bbox=gpkg_bbox,
-                            source='HydroLAKES',
-                            t_val=t_val,
-                            name=lname,
-                            res_name='',
-                            dam_name='',
-                            area_skm=area_val,
-                            cap_mcm=None,
-                            dam_hgt_m=None,
-                            gdw_id=None,
-                            grand_id=grand_i if grand_i > 0 else None,
-                            hylak_id=hylak_i if hylak_i > 0 else None,
-                            lake_type=ltype,
-                            is_matched=False,
-                            minzoom=minzoom,
-                        )
-                        gpkg_lakes_written += 1
-
-                    # 2. Only write to GeoJSONL/PMTiles if it passes area & Lake_type=2 filters
-                    if not include_in_geojsonl:
-                        lake_skipped += 1
-                        continue
                     if ltype == 2 and not keep_unmatched_res_type2:
                         lake_skipped += 1
                         continue
 
-                    verts_before += vb
-                    verts_after += va
-
-                    props = {'t': t_val}
+                    is_res = (ltype == 2)
+                    area_r = round_compact(area_val)
+                    lname = fix_all_caps_name(clean_str(raw_lname))
+                    props = {'t': 1 if is_res else 0}
                     if lname:
                         props['n'] = lname
                         lake_named += 1
@@ -1370,6 +1003,7 @@ def export_merged_water_bodies(
                     elif is_res:
                         lake_type2_kept += 1
 
+                    minzoom = compute_minzoom(area_r, None, False, max_zoom)
                     mz_counts[minzoom] = mz_counts.get(minzoom, 0) + 1
 
                     props_json = json.dumps(props, separators=(',', ':'), ensure_ascii=False)
@@ -1382,35 +1016,18 @@ def export_merged_water_bodies(
                 total_dedup = sum(dedup_counts.values())
                 lat_note = f' | Lat-area dropped (>{lat_cut:g}°N rule): {lake_area_dropped:,}' if has_lat_split else ''
                 log_fn(
-                    f'  HydroLAKES done: GPKG saved {gpkg_lakes_written:,} | GeoJSONL kept {lake_written:,} '
+                    f'  HydroLAKES done: {lake_written:,} kept '
                     f'(named: {lake_named:,}, Lake_type=3 ctrl: {lake_ctrl_kept:,}, unmatched Lake_type=2: {lake_type2_kept:,})'
                     f'{lat_note} | Dedup dropped: {total_dedup:,} '
                     f'(hylak={dedup_counts["hylak"]:,}, grand={dedup_counts["grand"]:,}, spatial={dedup_counts["spatial"]:,}) | '
-                    f'GeoJSONL size/type skipped: {lake_skipped:,}'
+                    f'Skipped: {lake_skipped:,}'
                 )
-
-
-
-    except Exception:
-        aborted = True
-        if gpkg_writer:
-            gpkg_writer.abort()
-        raise
     finally:
         gdw_meta['conn'].close()
         if lake_meta is not None:
             lake_meta['conn'].close()
 
-    if aborted:
-        return None
-
     os.replace(tmp_path, out_geojsonl_path)
-    gpkg_mb = None
-    if gpkg_writer is not None:
-        gpkg_writer.finalize()
-        gpkg_mb = os.path.getsize(out_gpkg_path) / (1024 * 1024)
-        log_fn(f'Saved GeoPackage: {out_gpkg_path} ({gpkg_mb:.1f} MB)')
-
     elapsed = time.time() - t0
     gj_mb = os.path.getsize(out_geojsonl_path) / (1024 * 1024)
     total_written = gdw_written + lake_written
@@ -1434,8 +1051,6 @@ def export_merged_water_bodies(
         'dedup_total': sum(dedup_counts.values()),
         'dedup_counts': dedup_counts,
         'geojsonl_mb': gj_mb,
-        'gpkg_mb': gpkg_mb,
-        'gpkg_path': out_gpkg_path if gpkg_mb is not None else None,
         'mz_counts': mz_counts,
         'elapsed': elapsed,
     }
@@ -1448,9 +1063,9 @@ def export_merged_water_bodies(
 class WaterBodiesExporterApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('Merged GDW Reservoirs + HydroLAKES -> GPKG & PMTiles Exporter')
-        self.geometry('920x745')
-        self.minsize(780, 610)
+        self.title('Merged GDW Reservoirs + HydroLAKES -> PMTiles Exporter')
+        self.geometry('900x730')
+        self.minsize(760, 600)
 
         self.cfg = load_config()
         self.is_running = False
@@ -1497,7 +1112,7 @@ class WaterBodiesExporterApp(tk.Tk):
 
         ttk.Label(
             io_frame,
-            text=f'Writes: <output>/{GPKG_NAME},  <output>/{GEOJSONL_NAME},  and  <output>/{PMTILES_SUBDIR}/{PMTILES_NAME}  (layer: "{SOURCE_LAYER_NAME}")',
+            text=f'Writes: <output>/{GEOJSONL_NAME}  and  <output>/{PMTILES_SUBDIR}/{PMTILES_NAME}  (layer: "{SOURCE_LAYER_NAME}")',
             foreground='#475569',
         ).pack(anchor='w', pady=(4, 0))
 
@@ -1542,7 +1157,7 @@ class WaterBodiesExporterApp(tk.Tk):
         self.dedup_var = tk.BooleanVar(value=bool(self.cfg.get('dedup_lakes', True)))
         ttk.Checkbutton(
             chk_row,
-            text='Deduplicate HydroLAKES overlapping GDW reservoirs',
+            text='Deduplicate HydroLAKES overlapping GDW reservoirs (keeps GDW polygon)',
             variable=self.dedup_var,
         ).pack(side='left')
 
@@ -1551,7 +1166,7 @@ class WaterBodiesExporterApp(tk.Tk):
             chk_row,
             text='Keep unmatched Lake_type=2',
             variable=self.keep_t2_var,
-        ).pack(side='left', padx=(12, 0))
+        ).pack(side='left', padx=(14, 0))
 
         self.build_pm_var = tk.BooleanVar(value=bool(self.cfg.get('build_pmtiles', True)))
         ttk.Checkbutton(
@@ -1559,13 +1174,6 @@ class WaterBodiesExporterApp(tk.Tk):
             text='Build PMTiles',
             variable=self.build_pm_var,
         ).pack(side='right')
-
-        self.build_gpkg_var = tk.BooleanVar(value=bool(self.cfg.get('build_gpkg', True)))
-        ttk.Checkbutton(
-            chk_row,
-            text='Save merged .gpkg',
-            variable=self.build_gpkg_var,
-        ).pack(side='right', padx=(0, 12))
 
         ttk.Label(
             opt_frame,
@@ -1586,7 +1194,7 @@ class WaterBodiesExporterApp(tk.Tk):
             foreground='#15803d' if tp_path else '#b91c1c',
         ).pack(anchor='w')
 
-        # --- 4. Action Buttons ---
+        # --- 4. Action Buttons (packed side='bottom' BEFORE expanding log frame so always visible) ---
         btn_row = ttk.Frame(main)
         btn_row.pack(side='bottom', fill='x', pady=(8, 0))
 
@@ -1676,7 +1284,6 @@ class WaterBodiesExporterApp(tk.Tk):
             'coord_precision': prec,
             'max_zoom': max_z,
             'simplify': simp,
-            'build_gpkg': bool(self.build_gpkg_var.get()),
             'build_pmtiles': bool(self.build_pm_var.get()),
             'dedup_lakes': bool(self.dedup_var.get()),
             'keep_unmatched_res_type2': bool(self.keep_t2_var.get()),
@@ -1746,7 +1353,6 @@ class WaterBodiesExporterApp(tk.Tk):
 
         out_dir = cfg['output_dir']
         gj_path = os.path.join(out_dir, GEOJSONL_NAME)
-        gpkg_path = os.path.join(out_dir, GPKG_NAME)
         pm_dir = os.path.join(out_dir, PMTILES_SUBDIR)
         pm_path = os.path.join(pm_dir, PMTILES_NAME)
 
@@ -1761,13 +1367,6 @@ class WaterBodiesExporterApp(tk.Tk):
                 return
             do_export = ans
 
-        do_gpkg = cfg['build_gpkg'] and do_export
-        if do_gpkg and os.path.exists(gpkg_path):
-            ans = self._confirm_overwrite('GeoPackage Exists', 'merged GeoPackage file', gpkg_path)
-            if ans is None:
-                return
-            do_gpkg = ans
-
         do_pmtiles = cfg['build_pmtiles']
         if cfg['build_pmtiles'] and os.path.exists(pm_path):
             ans = self._confirm_overwrite('PMTiles Exists', 'PMTiles file', pm_path)
@@ -1776,7 +1375,7 @@ class WaterBodiesExporterApp(tk.Tk):
             do_pmtiles = ans
 
         if not do_export and not do_pmtiles:
-            messagebox.showinfo('Nothing to Do', 'All export steps were skipped.', parent=self)
+            messagebox.showinfo('Nothing to Do', 'Both export and PMTiles steps were skipped.', parent=self)
             return
 
         self.clear_log()
@@ -1784,11 +1383,11 @@ class WaterBodiesExporterApp(tk.Tk):
         self._set_running(True)
         threading.Thread(
             target=self._run_worker,
-            args=(cfg, gj_path, gpkg_path if do_gpkg else None, pm_dir, pm_path, do_export, do_pmtiles),
+            args=(cfg, gj_path, pm_dir, pm_path, do_export, do_pmtiles),
             daemon=True,
         ).start()
 
-    def _run_worker(self, cfg, gj_path, gpkg_path, pm_dir, pm_path, do_export, do_pmtiles):
+    def _run_worker(self, cfg, gj_path, pm_dir, pm_path, do_export, do_pmtiles):
         t_all = time.time()
         try:
             export_info = None
@@ -1798,7 +1397,6 @@ class WaterBodiesExporterApp(tk.Tk):
                     hydrolakes_path=cfg['hydrolakes_path'],
                     dams_js_path=cfg['dams_js_path'],
                     out_geojsonl_path=gj_path,
-                    out_gpkg_path=gpkg_path,
                     min_lake_km2=cfg['min_lake_km2'],
                     min_lake_north_km2=cfg['min_lake_north_km2'],
                     north_lat_deg=NORTH_LAT_CUTOFF,
@@ -1817,7 +1415,7 @@ class WaterBodiesExporterApp(tk.Tk):
             else:
                 if not os.path.isfile(gj_path):
                     raise FileNotFoundError(f'Cannot skip export: {gj_path} does not exist.')
-                self.log(f'Skipping GeoJSONL/GPKG export (keeping {gj_path}).')
+                self.log(f'Skipping GeoJSONL export (keeping {gj_path}).')
 
             pm_mb = None
             if do_pmtiles and not self.cancel_requested:
@@ -1915,8 +1513,6 @@ class WaterBodiesExporterApp(tk.Tk):
                 f'  Dropped (>{NORTH_LAT_CUTOFF:g}°N area rule): {export_info["lake_area_dropped"]:,}\n'
                 f'  Deduplicated: {export_info["dedup_total"]:,}'
             )
-            if export_info.get('gpkg_mb') is not None:
-                lines.append(f'\nGeoPackage: {export_info["gpkg_mb"]:.1f} MB\n{export_info["gpkg_path"]}')
         if pm_mb is not None:
             flag = '  [OVER 100 MB LIMIT!]' if pm_mb > GITHUB_LIMIT_MB else '  [OK for GitHub]'
             lines.append(f'\nPMTiles: {pm_mb:.2f} MB{flag}\n{pm_path}')

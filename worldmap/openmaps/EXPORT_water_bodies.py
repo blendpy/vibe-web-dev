@@ -20,6 +20,7 @@ PMTILES_SUBDIR = 'pmtiles'
 GEOJSONL_NAME = 'water_bodies.geojsonl'
 PMTILES_NAME = 'water_bodies.pmtiles'
 SOURCE_LAYER_NAME = 'water_bodies'
+LABEL_LAYER_NAME = 'water_labels'
 CONFIG_FILE = os.path.join(SCRIPT_DIR, 'water_bodies_export_config.json')
 
 COORD_PRECISION = 4          # ~11 m precision (matches Step 7 Basins)
@@ -77,6 +78,11 @@ def fix_all_caps_name(name):
     )
     return titled
 
+def strip_trailing_dam(name):
+    """Remove a trailing standalone word 'Dam' (case-insensitive) from lake/reservoir labels."""
+    if not name:
+        return ''
+    return re.sub(r'\s+dam$', '', name, flags=re.IGNORECASE).strip()
 
 def clean_num(val, min_val=0.0, max_val=None):
     if val is None or val == '':
@@ -120,6 +126,20 @@ def compute_minzoom(area_skm, cap_mcm, is_matched_t1_t3_dam, max_zoom):
         mz = MATCHED_DAM_MAX_MINZOOM
 
     return min(mz, int(max_zoom))
+
+
+def _write_label_point(out_f, minzoom, type_code, label, area_val, in_pt, precision):
+    """Write a single interior Point feature to the water_labels layer."""
+    lx = round(in_pt[0], precision) + 0.0
+    ly = round(in_pt[1], precision) + 0.0
+    lbl_props = {'t': type_code, 'n': label}
+    if area_val is not None:
+        lbl_props['a'] = area_val
+    lbl_props_json = json.dumps(lbl_props, separators=(',', ':'), ensure_ascii=False)
+    out_f.write(
+        f'{{"type":"Feature","tippecanoe":{{"layer":"{LABEL_LAYER_NAME}","minzoom":{minzoom}}},'
+        f'"properties":{lbl_props_json},"geometry":{{"type":"Point","coordinates":[{lx},{ly}]}}}}\n'
+    )
 
 
 def load_matched_gdw_ids(dams_js_path):
@@ -742,8 +762,10 @@ def export_merged_water_bodies(
     gdw_matched = 0
     gdw_unmatched = 0
     gdw_skipped = 0
+    gdw_labels = 0
     lake_written = 0
     lake_named = 0
+    lake_labels = 0
     lake_ctrl_kept = 0
     lake_type2_kept = 0
     lake_skipped = 0
@@ -792,8 +814,14 @@ def export_merged_water_bodies(
                     gdw_skipped += 1
                     continue
 
+                rname = strip_trailing_dam(fix_all_caps_name(clean_str(raw_rname)))
+                dname = fix_all_caps_name(clean_str(raw_dname))
+                res_label = rname or strip_trailing_dam(dname)
+                
                 geom_json, vb, va, bad_crs, bbox, outer_flat, hole_flats, in_pt, approx_km2 = _build_geom_and_meta(
-                    geom_blob, precision, keep_ring_data=(overlap_idx is not None)
+                    geom_blob,
+                    precision,
+                    keep_ring_data=(overlap_idx is not None or bool(res_label)),
                 )
                 verts_before += vb
                 verts_after += va
@@ -818,12 +846,8 @@ def export_merged_water_bodies(
                 minzoom = compute_minzoom(area_skm, cap_mcm, is_matched, max_zoom)
                 mz_counts[minzoom] = mz_counts.get(minzoom, 0) + 1
 
-                rname = fix_all_caps_name(clean_str(raw_rname))
-                dname = fix_all_caps_name(clean_str(raw_dname))
-
                 if is_matched:
                     props = {'t': 1, 'GDW_ID': gdw_id}
-                    res_label = rname or dname
                     if res_label:
                         props['n'] = res_label
                     if area_skm is not None:
@@ -844,21 +868,23 @@ def export_merged_water_bodies(
                         props['DAM_HGT_M'] = hgt_m
                     gdw_unmatched += 1
 
-
-
                 props_json = json.dumps(props, separators=(',', ':'), ensure_ascii=False)
                 out_f.write(
-                    f'{{"type":"Feature","tippecanoe":{{"minzoom":{minzoom}}},'
+                    f'{{"type":"Feature","tippecanoe":{{"layer":"{SOURCE_LAYER_NAME}","minzoom":{minzoom}}},'
                     f'"properties":{props_json},"geometry":{geom_json}}}\n'
                 )
                 gdw_written += 1
+
+                if res_label and in_pt is not None:
+                    _write_label_point(out_f, minzoom, 1, res_label, area_skm, in_pt, precision)
+                    gdw_labels += 1
 
                 if progress_cb and (idx % PROGRESS_STEP == 0 or idx == g_total):
                     progress_cb(f'Pass 1/2 GDW: {gdw_written:,} / {g_total:,}', idx, g_total)
 
             log_fn(
                 f'  GDW done: {gdw_written:,} written (T1-T3 slim: {gdw_matched:,}, '
-                f'other GDW: {gdw_unmatched:,}, skipped: {gdw_skipped:,})'
+                f'other GDW: {gdw_unmatched:,}, label pts: {gdw_labels:,}, skipped: {gdw_skipped:,})'
             )
 
             # ------------------------------------------------------------------
@@ -953,8 +979,12 @@ def export_merged_water_bodies(
                     except (ValueError, TypeError):
                         ltype = 1
 
+                    lname = strip_trailing_dam(fix_all_caps_name(clean_str(raw_lname)))
+
                     geom_json, vb, va, bad_crs, bbox, outer_flat, hole_flats, in_pt, approx_km2 = _build_geom_and_meta(
-                        geom_blob, precision, keep_ring_data=(overlap_idx is not None or need_lat_check)
+                        geom_blob,
+                        precision,
+                        keep_ring_data=(overlap_idx is not None or need_lat_check or bool(lname)),
                     )
                     if bad_crs:
                         raise ValueError(
@@ -990,7 +1020,6 @@ def export_merged_water_bodies(
 
                     is_res = (ltype == 2)
                     area_r = round_compact(area_val)
-                    lname = fix_all_caps_name(clean_str(raw_lname))
                     props = {'t': 1 if is_res else 0}
                     if lname:
                         props['n'] = lname
@@ -1008,16 +1037,20 @@ def export_merged_water_bodies(
 
                     props_json = json.dumps(props, separators=(',', ':'), ensure_ascii=False)
                     out_f.write(
-                        f'{{"type":"Feature","tippecanoe":{{"minzoom":{minzoom}}},'
+                        f'{{"type":"Feature","tippecanoe":{{"layer":"{SOURCE_LAYER_NAME}","minzoom":{minzoom}}},'
                         f'"properties":{props_json},"geometry":{geom_json}}}\n'
                     )
                     lake_written += 1
+
+                    if lname and in_pt is not None:
+                        _write_label_point(out_f, minzoom, 1 if is_res else 0, lname, area_r, in_pt, precision)
+                        lake_labels += 1
 
                 total_dedup = sum(dedup_counts.values())
                 lat_note = f' | Lat-area dropped (>{lat_cut:g}°N rule): {lake_area_dropped:,}' if has_lat_split else ''
                 log_fn(
                     f'  HydroLAKES done: {lake_written:,} kept '
-                    f'(named: {lake_named:,}, Lake_type=3 ctrl: {lake_ctrl_kept:,}, unmatched Lake_type=2: {lake_type2_kept:,})'
+                    f'(named: {lake_named:,}, label pts: {lake_labels:,}, Lake_type=3 ctrl: {lake_ctrl_kept:,}, unmatched Lake_type=2: {lake_type2_kept:,})'
                     f'{lat_note} | Dedup dropped: {total_dedup:,} '
                     f'(hylak={dedup_counts["hylak"]:,}, grand={dedup_counts["grand"]:,}, spatial={dedup_counts["spatial"]:,}) | '
                     f'Skipped: {lake_skipped:,}'
@@ -1031,11 +1064,13 @@ def export_merged_water_bodies(
     elapsed = time.time() - t0
     gj_mb = os.path.getsize(out_geojsonl_path) / (1024 * 1024)
     total_written = gdw_written + lake_written
+    total_labels = gdw_labels + lake_labels
     ratio = (verts_after / verts_before) if verts_before > 0 else 1.0
 
     log_fn(
         f'\nMerged GeoJSONL complete in {elapsed:.1f}s ({gj_mb:.1f} MB): '
-        f'{total_written:,} polygons (GDW: {gdw_written:,}, HydroLAKES: {lake_written:,})'
+        f'{total_written:,} polygons (GDW: {gdw_written:,}, HydroLAKES: {lake_written:,}) | '
+        f'{total_labels:,} label points (GDW: {gdw_labels:,}, HydroLAKES: {lake_labels:,})'
     )
     log_fn(f'  Vertices: {verts_before:,} -> {verts_after:,} ({ratio:.2f}x)')
     log_fn('  Feature counts by tippecanoe minzoom:')
@@ -1045,8 +1080,11 @@ def export_merged_water_bodies(
     return {
         'total_written': total_written,
         'gdw_written': gdw_written,
+        'gdw_labels': gdw_labels,
         'lake_written': lake_written,
         'lake_named': lake_named,
+        'lake_labels': lake_labels,
+        'total_labels': total_labels,
         'lake_area_dropped': lake_area_dropped,
         'dedup_total': sum(dedup_counts.values()),
         'dedup_counts': dedup_counts,
@@ -1112,7 +1150,10 @@ class WaterBodiesExporterApp(tk.Tk):
 
         ttk.Label(
             io_frame,
-            text=f'Writes: <output>/{GEOJSONL_NAME}  and  <output>/{PMTILES_SUBDIR}/{PMTILES_NAME}  (layer: "{SOURCE_LAYER_NAME}")',
+            text=(
+                f'Writes: <output>/{GEOJSONL_NAME}  and  <output>/{PMTILES_SUBDIR}/{PMTILES_NAME}  '
+                f'(layers: "{SOURCE_LAYER_NAME}", "{LABEL_LAYER_NAME}")'
+            ),
             foreground='#475569',
         ).pack(anchor='w', pady=(4, 0))
 
@@ -1188,7 +1229,7 @@ class WaterBodiesExporterApp(tk.Tk):
         ttk.Label(
             opt_frame,
             text=(
-                f'tippecanoe: {tp_path}   |   Flags: -Z2 -z<max> -P -l {SOURCE_LAYER_NAME} -b 2 -pt --no-tile-size-limit'
+                f'tippecanoe: {tp_path}   |   Flags: -Z2 -z<max> -P -b 2 -pt -r1 --no-tile-size-limit'
                 if tp_path else 'tippecanoe: NOT FOUND on PATH'
             ),
             foreground='#15803d' if tp_path else '#b91c1c',
@@ -1424,9 +1465,9 @@ class WaterBodiesExporterApp(tk.Tk):
                     'tippecanoe', '-f', '-o', pm_path,
                     '-Z2', f'-z{cfg["max_zoom"]}',
                     '-P',
-                    '-l', SOURCE_LAYER_NAME,
                     '-b', '2',
                     '-pt',
+                    '-r1',
                     '--no-tile-size-limit',
                 ]
                 if cfg['simplify'] > 0:
@@ -1508,8 +1549,9 @@ class WaterBodiesExporterApp(tk.Tk):
         if export_info:
             lines.append(
                 f'\nGeoJSONL: {export_info["total_written"]:,} polygons ({export_info["geojsonl_mb"]:.1f} MB)\n'
-                f'  GDW reservoirs: {export_info["gdw_written"]:,}\n'
-                f'  HydroLAKES kept: {export_info["lake_written"]:,} (named: {export_info["lake_named"]:,})\n'
+                f'  GDW reservoirs: {export_info["gdw_written"]:,} (labels: {export_info["gdw_labels"]:,})\n'
+                f'  HydroLAKES kept: {export_info["lake_written"]:,} (named: {export_info["lake_named"]:,}, labels: {export_info["lake_labels"]:,})\n'
+                f'  Label points (water_labels): {export_info["total_labels"]:,}\n'
                 f'  Dropped (>{NORTH_LAT_CUTOFF:g}°N area rule): {export_info["lake_area_dropped"]:,}\n'
                 f'  Deduplicated: {export_info["dedup_total"]:,}'
             )
