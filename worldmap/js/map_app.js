@@ -21,7 +21,7 @@ const layerTitles = {
     worldTopo:    'Global World Topo',
     usgsImagery:  'Imagery + Topo Hybrid',
     shadedRelief: 'Shaded Relief',
-    darkCarto:    'Dark Carto',
+    darkCarto:    'Minimalist View',
 };
 
 const overlayLayerGroups = {

@@ -29,7 +29,7 @@
     // MapTiler raster style endpoints (256px / 512px) for non-DEM basemap tabs
     const MAPTILER_STYLES = {
         darkCarto: {
-            title: 'Dark Carto & Theme Styles',
+            title: 'Minimalist View Styles',
             defaultLabel: 'Dark Carto (Default)',
             options: [
                 { id: 'default', label: 'Dark Carto (Default)', desc: 'Current Esri Dark Gray Canvas' },
