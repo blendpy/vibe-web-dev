@@ -26,17 +26,19 @@
     const MAPTILER_TERRAIN_URL =
         `https://api.maptiler.com/tiles/terrain-rgb-v2/{z}/{x}/{y}.webp?key=${MAPTILER_API_KEY}`;
 
-    // MapTiler raster style endpoints (256px / 512px) for non-DEM basemap tabs
+    // MapTiler raster style endpoints (256px) for non-DEM basemap tabs
     const MAPTILER_STYLES = {
         darkCarto: {
             title: 'Minimalist View Styles',
-            defaultLabel: 'Dark Carto (Default)',
+            defaultLabel: 'Minimalist Dark (Default)',
             options: [
-                { id: 'default', label: 'Dark Carto (Default)', desc: 'Current Esri Dark Gray Canvas' },
+                { id: 'default', label: 'Minimalist Dark (Default)', desc: 'Current Esri Dark Gray Canvas' },
                 { id: 'backdrop', label: 'Backdrop', desc: 'MapTiler neutral gray backdrop', url: `https://api.maptiler.com/maps/backdrop/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` },
                 { id: 'toner', label: 'Toner', desc: 'MapTiler high-contrast B&W', url: `https://api.maptiler.com/maps/toner-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` },
                 { id: 'ocean', label: 'Ocean', desc: 'MapTiler ocean & bathymetry theme', url: `https://api.maptiler.com/maps/ocean/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` },
-                { id: 'aquarelle', label: 'Aquarelle', desc: 'MapTiler watercolor artistic map', url: `https://api.maptiler.com/maps/aquarelle/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` }
+                { id: 'aquarelle', label: 'Aquarelle', desc: 'MapTiler watercolor artistic map', url: `https://api.maptiler.com/maps/aquarelle/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` },
+                { id: 'winter-v2', label: 'Winter', desc: 'MapTiler clean winter theme', url: `https://api.maptiler.com/maps/winter-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` },
+                { id: 'base-v4', label: 'Base', desc: 'MapTiler minimalist base map', url: `https://api.maptiler.com/maps/base-v4/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` }
             ]
         },
         usgsImagery: {
@@ -53,7 +55,9 @@
             defaultLabel: 'Standard Topo (Default)',
             options: [
                 { id: 'default', label: 'Standard Topo (Default)', desc: 'Current OSM / 2020 Street / US Quad' },
-                { id: 'topo-v2', label: 'Topo', desc: 'MapTiler global topographic map', url: `https://api.maptiler.com/maps/topo-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` }
+                { id: 'topo-v2', label: 'Topo', desc: 'MapTiler global topographic map', url: `https://api.maptiler.com/maps/topo-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` },
+                { id: 'streets-v2', label: 'Streets', desc: 'MapTiler detailed street map', url: `https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` },
+                { id: 'outdoor-v2', label: 'Outdoor', desc: 'MapTiler hiking, trails & outdoor map', url: `https://api.maptiler.com/maps/outdoor-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}` }
             ]
         }
     };
