@@ -1180,7 +1180,7 @@
     });
     document.getElementById('base-chk-maptiler').addEventListener('change', (e) => {
         state.useMapTiler = e.target.checked;
-        if (state.useMapTiler && MAPTILER_API_KEY === 'YOUR_MAPTILER_API_KEY') {
+        if (state.useMapTiler && MAPTILER_API_KEY === '09VRpGX0eF0WUoTFdDNY') {
             alert('Please replace YOUR_MAPTILER_API_KEY in openbase.js with your MapTiler API key.');
             state.useMapTiler = false; e.target.checked = false; return;
         }
