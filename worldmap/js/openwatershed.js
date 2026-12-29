@@ -6,6 +6,8 @@
  *   dams_t4.pmtiles (T4 z8+), and water_bodies.pmtiles (GDW + HydroLAKES)
  * - Reads PMTiles header minZoom/maxZoom explicitly so MapLibre overzooms
  *   cleanly past z9 (z10+) instead of requesting nonexistent higher tiles
+ * - Uses water_labels interior points inside water_bodies.pmtiles so each
+ *   named lake/reservoir is labeled once across tile boundaries
  * - Water bodies (lakes & reservoirs) take click priority over streams
  * - Clicking a reservoir highlights its T1-T3 or T4 dam & traces streams
  * - Clicking a natural lake highlights it and opens the Lake card
@@ -13,13 +15,12 @@
 (function () {
     const PMTILES_BASE = 'https://blendpy.github.io/bigdata/worldmap/pmtiles';
 
-    // Merged GDW Reservoirs + HydroLAKES archive (replaces gdw_reservoirs.pmtiles)
-const WATER_CACHE_BUST = '3'; // Bump when re-uploading a rebuilt water_bodies.pmtiles
-const WATER_HTTP_URL = `${PMTILES_BASE}/water_bodies.pmtiles?v=${WATER_CACHE_BUST}`;
-const WATER_PMTILES_URL = `pmtiles://${WATER_HTTP_URL}`;
-const WATER_SOURCE_LAYER = 'water_bodies';
-const WATER_LABELS_SOURCE_LAYER = 'water_labels';
-
+    // Merged GDW Reservoirs + HydroLAKES archive (includes water_labels point layer)
+    const WATER_CACHE_BUST = '4'; // Bump when re-uploading a rebuilt water_bodies.pmtiles
+    const WATER_HTTP_URL = `${PMTILES_BASE}/water_bodies.pmtiles?v=${WATER_CACHE_BUST}`;
+    const WATER_PMTILES_URL = `pmtiles://${WATER_HTTP_URL}`;
+    const WATER_SOURCE_LAYER = 'water_bodies';
+    const WATER_LABELS_SOURCE_LAYER = 'water_labels';
     const WATER_FALLBACK_MINZOOM = 2;
     const WATER_FALLBACK_MAXZOOM = 9;
 
@@ -71,7 +72,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
     // All 11 stream PMTiles archives (2 global + 9 continents)
     const STREAM_ARCHIVES = [
         { id: 't1', file: 'streams_t1.pmtiles', label: 'Global T1' },
-        { id: 't2', file: 'streams_t2.pmtiles', label: 'Global T2' },
+        { id: 't2', file: 'streams_t2.pmtiles', label: 'Global T2', minzoom: 4 },
         { id: 'af', file: 'streams_t3t4t5_af.pmtiles', label: 'Africa' },
         { id: 'eu', file: 'streams_t3t4t5_eu.pmtiles', label: 'Europe' },
         { id: 'si', file: 'streams_t3t4t5_si.pmtiles', label: 'Siberia' },
@@ -126,6 +127,8 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
     let damDataLoadPromise = null;
     let damT4InitPromise = null;
     let waterInitPromise = null;
+    let pendingStyleRetry = null;
+    let pendingIdleSync = null;
 
     const state = {
         visible: false,
@@ -352,13 +355,24 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         return anchor || getWatershedAnchorId();
     }
 
-
     function getFirstExistingLayerId(ids) {
         if (typeof map === 'undefined' || !map) return undefined;
         for (const id of ids) {
             if (map.getLayer(id)) return id;
         }
         return undefined;
+    }
+
+    function pushUnique(arr, id) {
+        if (!arr.includes(id)) arr.push(id);
+    }
+
+    function ensureSource(id, spec) {
+        if (!map.getSource(id)) map.addSource(id, spec);
+    }
+
+    function ensureLayer(spec, beforeId) {
+        if (!map.getLayer(spec.id)) map.addLayer(spec, beforeId);
     }
 
     function escapeHtml(str) {
@@ -423,21 +437,23 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
     }
 
     /*********************************************************************
-     * 1. WATERSHED SOURCES & LAYERS (PMTiles)
+     * 1. WATERSHED SOURCES & LAYERS (PMTiles — Idempotent Init)
      *********************************************************************/
     function ensureSourcesAndLayers() {
-        if (state.initialized || typeof map === 'undefined' || !map) return;
+        if (typeof map === 'undefined' || !map) return;
+        if (state.initialized && map.getLayer('streams-base-t1')) return;
+        state.initialized = false;
         ensureSharedPMTilesProtocol();
 
         const beforeId = getWatershedAnchorId();
 
         // A1. Tier 1: Global L5 Coarse Basins
-        map.addSource('src-basins-l5', {
+        ensureSource('src-basins-l5', {
             type: 'vector',
             url: `pmtiles://${PMTILES_BASE}/basins_l5.pmtiles`
         });
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l5-hit',
             type: 'fill',
             source: 'src-basins-l5',
@@ -446,7 +462,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: { 'fill-color': '#000000', 'fill-opacity': 0.001 }
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l5-up',
             type: 'fill',
             source: 'src-basins-l5',
@@ -456,7 +472,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: BASIN_FILL_PAINT
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l5-c5',
             type: 'fill',
             source: 'src-basins-l5',
@@ -468,12 +484,12 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         }, beforeId);
 
         // A2. Tier 2: Global L7 Mid Basins
-        map.addSource('src-basins-l7', {
+        ensureSource('src-basins-l7', {
             type: 'vector',
             url: `pmtiles://${PMTILES_BASE}/basins_l7.pmtiles`
         });
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l7-hit',
             type: 'fill',
             source: 'src-basins-l7',
@@ -483,7 +499,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: { 'fill-color': '#000000', 'fill-opacity': 0.001 }
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l7-up',
             type: 'fill',
             source: 'src-basins-l7',
@@ -494,7 +510,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: BASIN_FILL_PAINT
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l7-c7',
             type: 'fill',
             source: 'src-basins-l7',
@@ -511,15 +527,15 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             const srcId = `src-basins-l11-${reg.id}`;
             const hitId = `basins-l11-hit-${reg.id}`;
             const upId = `basins-l11-up-${reg.id}`;
-            l11HitLayerIds.push(hitId);
-            l11UpLayerIds.push(upId);
+            pushUnique(l11HitLayerIds, hitId);
+            pushUnique(l11UpLayerIds, upId);
 
-            map.addSource(srcId, {
+            ensureSource(srcId, {
                 type: 'vector',
                 url: `pmtiles://${PMTILES_BASE}/basins_l11_${reg.id}.pmtiles`
             });
 
-            map.addLayer({
+            ensureLayer({
                 id: hitId,
                 type: 'fill',
                 source: srcId,
@@ -529,7 +545,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
                 paint: { 'fill-color': '#000000', 'fill-opacity': 0.001 }
             }, beforeId);
 
-            map.addLayer({
+            ensureLayer({
                 id: upId,
                 type: 'fill',
                 source: srcId,
@@ -544,9 +560,9 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         // A4. Optional global basin outlines (drawn L11 -> L7 -> L5 underneath streams)
         for (const reg of BASIN_REGIONS) {
             const l11OutId = `basins-l11-outline-${reg.id}`;
-            l11OutlineLayerIds.push(l11OutId);
+            pushUnique(l11OutlineLayerIds, l11OutId);
 
-            map.addLayer({
+            ensureLayer({
                 id: l11OutId,
                 type: 'line',
                 source: `src-basins-l11-${reg.id}`,
@@ -557,7 +573,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             }, beforeId);
         }
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l7-outline',
             type: 'line',
             source: 'src-basins-l7',
@@ -567,7 +583,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: L7_OUTLINE_PAINT
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l5-outline',
             type: 'line',
             source: 'src-basins-l5',
@@ -577,7 +593,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         }, beforeId);
 
         // A5. Current selected watershed basin thin red dashed outlines
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l5-up-outline',
             type: 'line',
             source: 'src-basins-l5',
@@ -587,7 +603,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: CURRENT_BASIN_OUTLINE_PAINT
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l5-c5-outline',
             type: 'line',
             source: 'src-basins-l5',
@@ -598,7 +614,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: CURRENT_BASIN_OUTLINE_PAINT
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l7-up-outline',
             type: 'line',
             source: 'src-basins-l7',
@@ -609,7 +625,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             paint: CURRENT_BASIN_OUTLINE_PAINT
         }, beforeId);
 
-        map.addLayer({
+        ensureLayer({
             id: 'basins-l7-c7-outline',
             type: 'line',
             source: 'src-basins-l7',
@@ -623,9 +639,9 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
 
         for (const reg of BASIN_REGIONS) {
             const upOutId = `basins-l11-up-${reg.id}-outline`;
-            l11UpOutlineLayerIds.push(upOutId);
+            pushUnique(l11UpOutlineLayerIds, upOutId);
 
-            map.addLayer({
+            ensureLayer({
                 id: upOutId,
                 type: 'line',
                 source: `src-basins-l11-${reg.id}`,
@@ -640,18 +656,19 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         // B1. Stream base layers (11 PMTiles archives)
         for (const arc of STREAM_ARCHIVES) {
             const srcId = `src-ws-${arc.id}`;
-            map.addSource(srcId, {
+            ensureSource(srcId, {
                 type: 'vector',
                 url: `pmtiles://${PMTILES_BASE}/${arc.file}`
             });
 
             const baseId = `streams-base-${arc.id}`;
-            baseLayerIds.push(baseId);
-            map.addLayer({
+            pushUnique(baseLayerIds, baseId);
+            ensureLayer({
                 id: baseId,
                 type: 'line',
                 source: srcId,
                 'source-layer': 'streams',
+                ...(arc.minzoom != null ? { minzoom: arc.minzoom } : {}),
                 layout: {
                     visibility: 'none',
                     'line-join': 'round',
@@ -668,12 +685,13 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         // B2. Watershed (Upstream) highlight layers
         for (const arc of STREAM_ARCHIVES) {
             const upId = `streams-up-${arc.id}`;
-            upLayerIds.push(upId);
-            map.addLayer({
+            pushUnique(upLayerIds, upId);
+            ensureLayer({
                 id: upId,
                 type: 'line',
                 source: `src-ws-${arc.id}`,
                 'source-layer': 'streams',
+                ...(arc.minzoom != null ? { minzoom: arc.minzoom } : {}),
                 filter: NO_MATCH_FILTER,
                 layout: {
                     visibility: 'none',
@@ -690,12 +708,13 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         // B3. Downstream highlight layers
         for (const arc of STREAM_ARCHIVES) {
             const downId = `streams-down-${arc.id}`;
-            downLayerIds.push(downId);
-            map.addLayer({
+            pushUnique(downLayerIds, downId);
+            ensureLayer({
                 id: downId,
                 type: 'line',
                 source: `src-ws-${arc.id}`,
                 'source-layer': 'streams',
+                ...(arc.minzoom != null ? { minzoom: arc.minzoom } : {}),
                 filter: NO_MATCH_FILTER,
                 layout: {
                     visibility: 'none',
@@ -819,7 +838,6 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
                 }, beforeId);
             }
 
-
             if (!map.getLayer(LYR_WATER_SELECTED_OUTLINE)) {
                 map.addLayer({
                     id: LYR_WATER_SELECTED_OUTLINE,
@@ -874,7 +892,6 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
                 }, beforeId);
             }
 
-
             if (!map.getLayer(LYR_WATER_LABELS)) {
                 const beforeWaterLabels = getFirstExistingLayerId([LYR_WF_LABELS, LYR_DAM_LABELS]);
                 map.addLayer({
@@ -904,8 +921,6 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
                     }
                 }, beforeWaterLabels);
             }
-
-
 
             state.waterInitialized = true;
             applyWaterSelectedFilter();
@@ -1588,7 +1603,7 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
     }
 
     /*********************************************************************
-     * 5. UI TOGGLE HELPERS & VISIBILITY SYNC
+     * 5. UI TOGGLE HELPERS, LAYER ORDER & VISIBILITY SYNC
      *********************************************************************/
     function syncPairedLabelUI(toggleId, labelId, wrapId) {
         const chk = document.getElementById(toggleId);
@@ -1720,32 +1735,31 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
     function syncWatershedLayerOrder() {
         if (typeof map === 'undefined' || !map) return;
 
-        // 1. Keep water bodies (fills, outlines & highlights) strictly BELOW the stream network
-        const streamAnchor = getFirstExistingLayerId([
+        const styleLayers = map.getStyle()?.layers;
+        if (!styleLayers || !styleLayers.length) return;
+
+        const overlayAnchor = getWatershedAnchorId();
+        const orderedBottomToTop = [
+            // 1. Basins (fills & outlines)
+            'basins-l5-hit', 'basins-l5-up', 'basins-l5-c5',
+            'basins-l7-hit', 'basins-l7-up', 'basins-l7-c7',
+            ...l11HitLayerIds, ...l11UpLayerIds,
+            ...l11OutlineLayerIds, ...l7OutlineLayerIds, ...l5OutlineLayerIds,
+            'basins-l5-up-outline', 'basins-l5-c5-outline',
+            'basins-l7-up-outline', 'basins-l7-c7-outline',
+            ...l11UpOutlineLayerIds,
+            // 2. Lakes & Reservoirs (below streams)
+            LYR_WATER_FILL,
+            LYR_WATER_OUTLINE,
+            LYR_WATER_SELECTED_FILL,
+            LYR_WATER_SELECTED_OUTLINE,
+            LYR_WATER_LAKE_SEL_FILL,
+            LYR_WATER_LAKE_SEL_OUTLINE,
+            // 3. Stream network (base -> upstream -> downstream)
             ...baseLayerIds,
             ...upLayerIds,
-            ...downLayerIds
-        ]);
-
-        if (streamAnchor) {
-            for (const id of [
-                LYR_WATER_FILL,
-                LYR_WATER_OUTLINE,
-                LYR_WATER_SELECTED_FILL,
-                LYR_WATER_SELECTED_OUTLINE,
-                LYR_WATER_LAKE_SEL_FILL,
-                LYR_WATER_LAKE_SEL_OUTLINE
-            ]) {
-                if (map.getLayer(id)) {
-                    map.moveLayer(id, streamAnchor);
-                }
-            }
-        }
-
-        // 2. Keep Dam/Waterfall halos, icons & labels on top of streams,
-        //    but BELOW transport/boundaries/hydro reference overlays
-        const overlayAnchor = getWatershedAnchorId();
-        for (const id of [
+            ...downLayerIds,
+            // 4. Markers & labels (above streams, below reference overlays)
             LYR_DAM_T4,
             LYR_WF_SELECTED,
             LYR_DAM_SELECTED,
@@ -1755,13 +1769,46 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             LYR_DAM_T4_LABELS,
             LYR_WF_LABELS,
             LYR_DAM_LABELS
-        ]) {
-            if (map.getLayer(id)) {
-                map.moveLayer(id, overlayAnchor);
+        ];
+
+        const idxById = new Map(styleLayers.map((l, i) => [l.id, i]));
+        const present = orderedBottomToTop.filter((id) => idxById.has(id));
+        if (!present.length) return;
+
+        let anchorIdx = overlayAnchor ? idxById.get(overlayAnchor) : styleLayers.length;
+        if (anchorIdx === undefined) anchorIdx = styleLayers.length;
+
+        let prevIdx = -1;
+        let needsReorder = false;
+        for (const id of present) {
+            const idx = idxById.get(id);
+            if (idx <= prevIdx || idx >= anchorIdx) {
+                needsReorder = true;
+                break;
+            }
+            prevIdx = idx;
+        }
+
+        // Pull streams back above any shaded relief / DEM / hillshade layer added after them
+        if (!needsReorder) {
+            const firstStreamId = present.find((id) => baseLayerIds.includes(id));
+            const firstStreamIdx = firstStreamId ? idxById.get(firstStreamId) : -1;
+            if (firstStreamIdx >= 0) {
+                for (let i = firstStreamIdx + 1; i < anchorIdx; i++) {
+                    if (/(shaded|hillshade|dem|terrarium|relief)/i.test(styleLayers[i].id)) {
+                        needsReorder = true;
+                        break;
+                    }
+                }
             }
         }
-    }
 
+        if (!needsReorder) return;
+
+        for (const id of present) {
+            map.moveLayer(id, overlayAnchor);
+        }
+    }
 
     function syncLayerVisibilities() {
         if (typeof map === 'undefined' || !map) return;
@@ -1813,7 +1860,6 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             }
         }
 
-
         const lakeLabelsWanted = state.visible && state.waterVisible && !!document.getElementById('ws-lake-labels')?.checked;
         const damLabelsWanted = state.visible && state.damVisible && !!document.getElementById('ws-dam-labels')?.checked;
 
@@ -1862,8 +1908,8 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             if (map.getLayer(LYR_DAM_T4)) map.setLayoutProperty(LYR_DAM_T4, 'visibility', showT4 ? 'visible' : 'none');
             if (map.getLayer(LYR_DAM_T4_LABELS)) map.setLayoutProperty(LYR_DAM_T4_LABELS, 'visibility', showDamLabels ? 'visible' : 'none');
         }
-        syncWatershedLayerOrder();
 
+        syncWatershedLayerOrder();
     }
 
     /*********************************************************************
@@ -2666,7 +2712,6 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         }
     }
 
-
     /*********************************************************************
      * 8. MAP EVENTS & UI WIRING
      *********************************************************************/
@@ -2922,6 +2967,20 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
     /*********************************************************************
      * PUBLIC API (CALLED BY index.html, map_app.js & openwiki.js)
      *********************************************************************/
+    function cancelPendingStyleRetry() {
+        if (pendingStyleRetry && typeof map !== 'undefined' && map) {
+            map.off('styledata', pendingStyleRetry);
+            pendingStyleRetry = null;
+        }
+    }
+
+    function cancelPendingIdleSync() {
+        if (pendingIdleSync && typeof map !== 'undefined' && map) {
+            map.off('idle', pendingIdleSync);
+            pendingIdleSync = null;
+        }
+    }
+
     window.isOpenWatershedVisible = function () {
         return !!state.visible;
     };
@@ -2955,6 +3014,13 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
         }
 
         if (typeof map === 'undefined' || !map) return;
+
+        cancelPendingStyleRetry();
+        cancelPendingIdleSync();
+
+        if (!state.visible && !state.initialized) {
+            return;
+        }
 
         const apply = () => {
             if (state.visible) {
@@ -2990,24 +3056,37 @@ const WATER_LABELS_SOURCE_LAYER = 'water_labels';
             syncDamControlsUI();
             syncLakeControlsUI();
             syncLayerVisibilities();
+
+            if (state.visible && typeof map.triggerRepaint === 'function') {
+                map.triggerRepaint();
+                pendingIdleSync = () => {
+                    pendingIdleSync = null;
+                    if (state.visible) syncWatershedLayerOrder();
+                };
+                map.once('idle', pendingIdleSync);
+            }
         };
 
         const runApply = () => {
+            cancelPendingStyleRetry();
+            if (!state.visible && !state.initialized) return;
             try {
                 apply();
             } catch (err) {
                 if (/style is not done loading/i.test(err.message || '')) {
-                    map.once('styledata', runApply);
+                    pendingStyleRetry = runApply;
+                    map.once('styledata', pendingStyleRetry);
                 } else {
                     console.error('openwatershed error:', err);
                 }
             }
         };
 
-        if (window.__mapLoaded || map.loaded()) {
+        if (map.getStyle()) {
             runApply();
         } else {
-            map.once('load', runApply);
+            pendingStyleRetry = runApply;
+            map.once('styledata', pendingStyleRetry);
         }
     };
 
